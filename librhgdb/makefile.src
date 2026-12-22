@@ -18,7 +18,8 @@ src_files=$(po_files) Makefile librhgdb.gpr librhgdb.mak makefile.src \
 projects=librhgdb
 cfg_files=
 
-subdirs=include test
+# the programs in test need the sources of GDB 5.x
+subdirs=include
 po_subdirs=
 
 include $(RHIDESRC)/common.mak
