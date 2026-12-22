@@ -2202,7 +2202,7 @@ echo "$as_me: WARNING: found not usable library providing gettext,
   SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS -L$TVOBJ/../intl/dummy"
 fi
 
-SET_LIBS="pcre bz2 z"
+SET_LIBS="pcre2-8 bz2 z"
 if test -f $SETOBJ/libeasyd.a; then
   SET_LIBS="$SET_LIBS settv easyd"
 else
@@ -2329,13 +2329,13 @@ else
   SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS -L$SETOBJ/../libz"
 fi
 
-echo "$as_me:2464: checking for pcre_version in -lpcre" >&5
-echo $ECHO_N "checking for pcre_version in -lpcre... $ECHO_C" >&6
-if test "${ac_cv_lib_pcre_pcre_version+set}" = set; then
+echo "$as_me:2464: checking for pcre2_config_8 in -lpcre2-8" >&5
+echo $ECHO_N "checking for pcre2_config_8 in -lpcre2-8... $ECHO_C" >&6
+if test "${ac_cv_lib_pcre2_8_pcre2_config_8+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
   ac_check_lib_save_LIBS=$LIBS
-LIBS="-lpcre  $LIBS"
+LIBS="-lpcre2-8  $LIBS"
 cat >conftest.$ac_ext <<_ACEOF
 #line 2472 "configure"
 #include "confdefs.h"
@@ -2346,11 +2346,11 @@ extern "C"
 #endif
 /* We use char because int might match the return type of a gcc2
    builtin and then its argument prototype would still apply.  */
-char pcre_version ();
+char pcre2_config_8 ();
 int
 main ()
 {
-pcre_version ();
+pcre2_config_8 ();
   ;
   return 0;
 }
@@ -2367,23 +2367,23 @@ if { (eval echo "$as_me:2491: \"$ac_link\"") >&5
   ac_status=$?
   echo "$as_me:2500: \$? = $ac_status" >&5
   (exit $ac_status); }; }; then
-  ac_cv_lib_pcre_pcre_version=yes
+  ac_cv_lib_pcre2_8_pcre2_config_8=yes
 else
   echo "$as_me: failed program was:" >&5
 cat conftest.$ac_ext >&5
-ac_cv_lib_pcre_pcre_version=no
+ac_cv_lib_pcre2_8_pcre2_config_8=no
 fi
 rm -f conftest.$ac_objext conftest$ac_exeext conftest.$ac_ext
 LIBS=$ac_check_lib_save_LIBS
 fi
-echo "$as_me:2511: result: $ac_cv_lib_pcre_pcre_version" >&5
-echo "${ECHO_T}$ac_cv_lib_pcre_pcre_version" >&6
-if test $ac_cv_lib_pcre_pcre_version = yes; then
+echo "$as_me:2511: result: $ac_cv_lib_pcre2_8_pcre2_config_8" >&5
+echo "${ECHO_T}$ac_cv_lib_pcre2_8_pcre2_config_8" >&6
+if test $ac_cv_lib_pcre2_8_pcre2_config_8 = yes; then
   cat >>confdefs.h <<EOF
 #define HAVE_LIBPCRE 1
 EOF
 
-  LIBS="-lpcre $LIBS"
+  LIBS="-lpcre2-8 $LIBS"
 
 else
   SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS -L$SETOBJ/../libpcre"

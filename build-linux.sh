@@ -24,7 +24,7 @@ run() {
   "$@" > "$log" 2>&1 || { tail -20 "$log"; echo "FAILED, see $log" >&2; exit 1; }
 }
 
-have_header() { echo "#include <$1>" | gcc -E -xc - > /dev/null 2>&1; }
+have_header() { echo "#include <$1>" | gcc -DPCRE2_CODE_UNIT_WIDTH=8 -E -xc - > /dev/null 2>&1; }
 
 fetch() { # name url revision
   [ -d "$deps/$1/.git" ] && return
@@ -34,6 +34,7 @@ fetch() { # name url revision
   git -C "$deps/$1" checkout -q FETCH_HEAD
   if [ -f "patches/$1-linux.patch" ]; then
     git -C "$deps/$1" apply "$top/patches/$1-linux.patch"
+    cp "patches/$1-linux.patch" "$deps/$1.patch"
   fi
 }
 
@@ -45,7 +46,7 @@ sys=$deps/sysroot/usr
 export C_INCLUDE_PATH=$sys/include CPLUS_INCLUDE_PATH=$sys/include
 export LIBRARY_PATH=$sys/lib/$(gcc -dumpmachine)
 missing=
-for p in ncurses.h:libncurses-dev gpm.h:libgpm-dev pcre.h:libpcre3-dev \
+for p in ncurses.h:libncurses-dev gpm.h:libgpm-dev pcre2.h:libpcre2-dev \
          bzlib.h:libbz2-dev zlib.h:zlib1g-dev; do
   have_header "${p%%:*}" || missing="$missing ${p##*:}"
 done
@@ -71,6 +72,12 @@ if [ -n "$missing" ]; then
   done
 fi
 
+for d in tvision setedit; do
+  if [ -d "$deps/$d" ] && [ -f "$deps/$d.patch" ] &&
+     ! cmp -s "$deps/$d.patch" "patches/$d-linux.patch"; then
+    echo "patches/$d-linux.patch changed. To use it remove deps/$d and run again" >&2
+  fi
+done
 fetch tvision $tvision_url $tvision_rev
 fetch setedit $setedit_url $setedit_rev
 ln -sfn ../tvision/tvision "$deps/setedit/tvision" # where setedit looks for it
@@ -98,7 +105,7 @@ unset CFLAGS CXXFLAGS
 
 cd build
 # configure prepares the directory of the online help only if it finds makeinfo
-if [ ! -f config.env ] ||
+if [ ! -f config.env ] || [ ../configure -nt config.env ] ||
    { [ ! -d doc ] && command -v makeinfo > /dev/null; }; then
   say "configuring RHIDE"
   TV_INC=$tv/include TVOBJ=$tv/makes SETSRC=$set SETOBJ=$set/makes \

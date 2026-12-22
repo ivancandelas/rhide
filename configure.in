@@ -113,7 +113,7 @@ if test "x$LIB_INTL" = xno; then
 fi
 AC_SUBST(LIB_INTL)
 
-SET_LIBS="pcre bz2 z"
+SET_LIBS="pcre2-8 bz2 z"
 if test -f $SETOBJ/libeasyd.a; then
   SET_LIBS="$SET_LIBS settv easyd"
 else
@@ -128,7 +128,7 @@ AC_CHECK_LIB(z,zlibVersion,
 [],
 [SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS -L$SETOBJ/../libz"])
 
-AC_CHECK_LIB(pcre,pcre_version,
+AC_CHECK_LIB(pcre2-8,pcre2_config_8,
 [],
 [SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS -L$SETOBJ/../libpcre"])
 

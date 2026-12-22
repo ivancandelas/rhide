@@ -1,3 +1,48 @@
+diff --git a/setedit/config.pl b/setedit/config.pl
+index 19828eb..cd85bdc 100644
+--- a/setedit/config.pl
++++ b/setedit/config.pl
+@@ -220,7 +220,8 @@ else # Win32
+    $MakeDefsRHIDE[1].='-l'.@conf{'mp3lib'}.' ' if (@conf{'mp3'} eq 'yes');
+   }
+ $MakeDefsRHIDE[1].='-lz ';
+-$MakeDefsRHIDE[1].='-lpcre '    if @conf{'HAVE_PCRE_LIB'} eq 'yes';
++$MakeDefsRHIDE[1].=@conf{'PCRE2'} eq 'yes' ? '-lpcre2-8 ' : '-lpcre '
++  if @conf{'HAVE_PCRE_LIB'} eq 'yes';
+ $MakeDefsRHIDE[1].='-lmigdb '   if @conf{'HAVE_GDB_MI'} eq 'yes';
+ $MakeDefsRHIDE[1].='-lmss '     if @conf{'mss'} eq 'yes';
+ $MakeDefsRHIDE[1].='-lefence '  if @conf{'efence'} eq 'yes';
+@@ -934,6 +935,30 @@ int main(void)
+  $test206=$test205.'0,'.$t2;
+  $test205.=$t2;
+ 
++ # PCRE 2, using include/ced_pcre2.h
++ $test=RunGCCTest($GCC,'c','
++#define PCRE2_CODE_UNIT_WIDTH 8
++#include <pcre2.h>
++#include <stdio.h>
++int main(void)
++{
++ char version[64];
++ if (pcre2_config(PCRE2_CONFIG_VERSION,version)<0) return 1;
++ printf("OK\n");
++ return 0;
++}
++',"-lpcre2-8");
++ $test=~s/\W//g;
++ if ($test eq "OK")
++   {
++    print "PCRE 2 OK\n";
++    $conf{'HAVE_PCRE_LIB'}='yes';
++    $conf{'HAVE_PCRE206'}='yes';
++    $conf{'PCREShipped'}='no';
++    $conf{'PCRE2'}='yes';
++    $conf{'PCRE_HEADER'}='<ced_pcre2.h>';
++    return;
++   }
+  # See if 2.0.6+ is installed
+  $subpcre=0;
+  $test=RunGCCTest($GCC,'c',$test206,"-lpcre");
 diff --git a/setedit/include/ced_clas.h b/setedit/include/ced_clas.h
 index 800cf01..1aeeee4 100644
 --- a/setedit/include/ced_clas.h
@@ -10,8 +55,87 @@ index 800cf01..1aeeee4 100644
      Boolean NoNativeEOL;             // True if we are in DOS an the file was UNIX
      int IsaCompressedFile;           // !=0 if we loaded a .gz or .bz2 file and hence we must
                                       // save a compressed file.
+diff --git a/setedit/include/ced_pcre2.h b/setedit/include/ced_pcre2.h
+new file mode 100644
+index 0000000..c78ee20
+--- /dev/null
++++ b/setedit/include/ced_pcre2.h
+@@ -0,0 +1,73 @@
++/* PCRE 1 functions used by the editor, implemented with PCRE 2.
++   PCRE 1 is no longer maintained and new distributions don't include it.
++   Added in 2026 for the RHIDE x86_64 port. GPL, see copyrigh file. */
++#ifndef CED_PCRE2_H
++#define CED_PCRE2_H
++
++#define PCRE2_CODE_UNIT_WIDTH 8
++#include <pcre2.h>
++#include <stdlib.h>
++
++typedef pcre2_code pcre;
++typedef void pcre_extra;
++
++#undef PCRE_MAJOR
++#define PCRE_MAJOR 10
++#define PCRE_CASELESS PCRE2_CASELESS
++#define PCRE_MULTILINE PCRE2_MULTILINE
++#define PCRE_ERROR_NOMATCH PCRE2_ERROR_NOMATCH
++#define PCRE_INFO_CAPTURECOUNT PCRE2_INFO_CAPTURECOUNT
++
++static inline pcre *pcre_compile(const char *pattern, int options,
++                                 const char **error, int *errorOffset,
++                                 const unsigned char *)
++{
++ static char message[256];
++ int code=0;
++ PCRE2_SIZE offset=0;
++ pcre *ret=pcre2_compile((PCRE2_SPTR)pattern,PCRE2_ZERO_TERMINATED,options,
++                         &code,&offset,NULL);
++ if (!ret)
++    pcre2_get_error_message(code,(PCRE2_UCHAR *)message,sizeof(message));
++ *error=ret ? NULL : message;
++ *errorOffset=(int)offset;
++ return ret;
++}
++
++// It was only an optimization
++static inline pcre_extra *pcre_study(const pcre *, int, const char **error)
++{
++ *error=NULL;
++ return NULL;
++}
++
++static inline int pcre_fullinfo(const pcre *code, const pcre_extra *, int what,
++                                int *where)
++{
++ uint32_t value=0;
++ int ret=pcre2_pattern_info(code,what,&value);
++ *where=(int)value;
++ return ret;
++}
++
++static inline int pcre_exec(const pcre *code, const pcre_extra *,
++                            const char *subject, int length, int start,
++                            int options, int *ovector, int ovecsize)
++{
++ // As in PCRE 1 only 2/3 of ovector is used
++ int pairs=ovecsize/3, i;
++ pcre2_match_data *data=pcre2_match_data_create(pairs>0 ? pairs : 1,NULL);
++ if (!data)
++    return PCRE2_ERROR_NOMEMORY;
++ int ret=pcre2_match(code,(PCRE2_SPTR)subject,length,start,options,data,NULL);
++ if (ret>=0)
++   {
++    PCRE2_SIZE *found=pcre2_get_ovector_pointer(data);
++    for (i=0; i<pairs*2; i++)
++        ovector[i]=found[i]==PCRE2_UNSET || (ret>0 && i>=ret*2) ? -1 :
++                   (int)found[i];
++   }
++ pcre2_match_data_free(data);
++ return ret;
++}
++#endif
 diff --git a/setedit/mainsrc/ceditor.cc b/setedit/mainsrc/ceditor.cc
-index 50557d5..7935144 100644
+index 50557d5..eed41b4 100644
 --- a/setedit/mainsrc/ceditor.cc
 +++ b/setedit/mainsrc/ceditor.cc
 @@ -115,6 +115,42 @@ static unsigned LineMeassureClipper(char *s, char *end, uint32 &Attr, uint32 *ex
@@ -105,15 +229,17 @@ index 50557d5..7935144 100644
         error=ferror(f);
         fclose(f);
        }
-@@ -13562,6 +13611,7 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+@@ -13562,6 +13611,9 @@ Boolean TCEditor::loadFile(Boolean setSHL)
   DiskTime=0;
   lastTimeCheck=0;
   NoNativeEOL=False;
++ // The file can be loaded again, show the warning only once
++ Boolean wasRaw=RawEncoding;
 + RawEncoding=False;
   // This structure differentiate the file
   FillEditorId(&EditorId);
  
-@@ -13722,6 +13772,20 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+@@ -13722,6 +13774,20 @@ Boolean TCEditor::loadFile(Boolean setSHL)
      RemoveTemporal();
      return False;
     }
@@ -125,7 +251,7 @@ index 50557d5..7935144 100644
 +    else
 +      {
 +       RawEncoding=True;
-+       if (len==-2)
++       if (len==-2 && !wasRaw)
 +          messageBox(__("This file has too many different Unicode symbols, "
 +                        "or control characters. They are shown as bytes, but "
 +                        "they will be saved without changes."),mfWarning | mfOKButton);
@@ -134,7 +260,7 @@ index 50557d5..7935144 100644
   if (setSHL)
      SHLSelect(*this,buffer,realRead);
   isValid=True;
-@@ -13974,7 +14038,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+@@ -13974,7 +14040,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
      flushLine();
  
      if (!ConvertEOL)
@@ -143,7 +269,7 @@ index 50557d5..7935144 100644
      else
        {
         unsigned y;
-@@ -14024,7 +14088,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+@@ -14024,7 +14090,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
                l++;
               }
             #endif
@@ -152,3 +278,17 @@ index 50557d5..7935144 100644
            }
         s-=4; // Back to the allocated pointer
         free(s);
+diff --git a/setedit/sdg/include/txhgen.h b/setedit/sdg/include/txhgen.h
+index 63481fc..4184869 100644
+--- a/setedit/sdg/include/txhgen.h
++++ b/setedit/sdg/include/txhgen.h
+@@ -29,7 +29,8 @@ typedef struct
+ 
+ void  PCREInitCompiler(PCREData &p);
+ void  PCREStopCompiler(PCREData &p);
+-#include <pcre.h>
++#include <configed.h>
++#include PCRE_HEADER_NAME
+ pcre *PCRECompileRegEx(char *text, PCREData &p);
+ int   PCREDoSearch(char *search, int len, pcre *CompiledPCRE, PCREData &p);
+ #define PCREDataDestroy(p) PCREInitCompiler(p)
