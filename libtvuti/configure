@@ -1725,7 +1725,7 @@ host_vendor=`echo $ac_cv_host | sed 's/^\([^-]*\)-\([^-]*\)-\(.*\)$/\2/'`
 host_os=`echo $ac_cv_host | sed 's/^\([^-]*\)-\([^-]*\)-\(.*\)$/\3/'`
 
 case "$host" in
-  i?86-*-linux*) rhide_OS=Linux ;;
+  i?86-*-linux*|x86_64-*-linux*) rhide_OS=Linux ;;
   i?86-pc-msdosdjgpp) rhide_OS=DJGPP ;;
   *-pc-cygwin) rhide_OS=CYGWIN ;;
   *) { { echo "$as_me:1731: error: $host is not supported (yet). Sorry." >&5

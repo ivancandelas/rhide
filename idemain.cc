@@ -23,6 +23,7 @@
 #include <time.h>
 #include <glob.h>
 
+#define Uses_TRangeValidator
 #define Uses_TApplication
 #define Uses_TMenuBar
 #define Uses_TStaticText
@@ -115,7 +116,6 @@
 #include <edhists.h>
 
 void SaveScreen();
-void RestoreScreen();
 static int keep_temp_dir = 0;
 
 #define DELTA(x) (*((long *)(x)))
@@ -739,7 +739,7 @@ IDE::update()
     D(cmCompile);
   }
 
-  if (dual_display)
+  if (TDisplay::dual_display)
   {
     D(cmUserScreen);
   }
@@ -1726,32 +1726,31 @@ IDE::handleEvent(TEvent & event)
 
           TMouse::suspend();
           update_flag = 0;
-#ifdef __linux__
-          RestoreScreen();
-#else
           TScreen::suspend();
-#endif
+#ifdef __linux__
+          /* curses is shut down now, so read directly from the terminal */
+          {
+            char ch;
+
+            printf("%s", _("Press RETURN to continue"));
+            fflush(stdout);
+            while (::read(STDIN_FILENO, &ch, 1) == 1 && ch != '\n' && ch != '\r');
+          }
+          clearEvent(event);
+#else
           do
           {
             idle();
-#ifdef __linux__
-            timeout(1);
-#endif
             clearEvent(event);
             event.getKeyEvent();
 #ifdef __DJGPP__
             __dpmi_yield();
-#else
-#ifdef __linux__
-            timeout(0);
-#endif
 #endif
           }
           while (event.what == evNothing);
           clearEvent(event);
-#ifndef __linux__
-          TScreen::resume();
 #endif
+          TScreen::resume();
           update_flag = old_flag;
           TMouse::resume();
           Repaint();
@@ -1932,11 +1931,13 @@ parse_commandline(int argc, char *argv[])
   char *_rhide_opt = expand_rhide_spec("$(RHIDEOPT)");
   char *rhide_opt = NULL;
 
+#ifdef __DJGPP__
   TGKey::useBIOS = 0;
+#endif
 
   if (*_rhide_opt)
   {
-    rhide_opt = (char *) alloca(strlen(_rhide_opt));
+    rhide_opt = (char *) alloca(strlen(_rhide_opt) + 1);
     strcpy(rhide_opt, _rhide_opt);
   }
   string_free(_rhide_opt);
@@ -1976,11 +1977,7 @@ parse_commandline(int argc, char *argv[])
           no_sigint = 1;
           break;
         case 'H':
-#ifdef __linux__
-          extern int install_console_sigs;
-
-          install_console_sigs = 0;
-#endif
+          /* accepted for compatibility, Turbo Vision handles this now */
           break;
         case 'S':
 #ifdef __DJGPP__
@@ -2001,7 +1998,9 @@ parse_commandline(int argc, char *argv[])
 #endif
           break;
         case 'K':
+#ifdef __DJGPP__
           TGKey::useBIOS = 1;
+#endif
           break;
         case 'G':
           arg = next_option(rhide_opt, rhide_opt_end, i, argc, argv);
@@ -2014,7 +2013,9 @@ parse_commandline(int argc, char *argv[])
 #endif
           break;
         case 'p':
+#ifdef __DJGPP__
           TGKey::translateKeyPad = 0;
+#endif
           break;
         case 'k':
           arg = next_option(rhide_opt, rhide_opt_end, i, argc, argv);
@@ -2445,7 +2446,7 @@ $(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) /usr/share/info /usr/info \
   {
     string_free(locale_dir);
     // get the system default localedir
-    char *_locale_dir = BINDTEXTDOMAIN("rhide", NULL);
+    const char *_locale_dir = BINDTEXTDOMAIN("rhide", NULL);
     if (_locale_dir)
       locale_dir = string_dup(_locale_dir);
     else

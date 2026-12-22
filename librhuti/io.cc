@@ -17,10 +17,10 @@ static int h_out, h_outbak;
 static int h_err, h_errbak;
 
 /* returns a malloced unique tempname in $TMPDIR */
-char *
-unique_name(char *before, char *retval)
+static int
+make_unique_name(char *&name, const char *before, char *retval)
 {
-  char *name, *tmp = getenv("TMPDIR");
+  const char *tmp = getenv("TMPDIR");
 
   if (!tmp)
     tmp = ".";
@@ -40,8 +40,34 @@ unique_name(char *before, char *retval)
     string_cat(name, "XXXXXX");
   }
   int handle = mkstemp(name);
-  close(handle);
+  if (handle != -1 && retval)
+    strcpy(retval, name);
+  return handle;
+}
+
+char *
+unique_name(const char *before, char *retval)
+{
+  char *name;
+  int handle = make_unique_name(name, before, retval);
+
+  if (handle != -1)
+    close(handle);
   return name;
+}
+
+FILE *
+unique_name_f(char *&retname, const char *before, char *retval)
+{
+  int handle = make_unique_name(retname, before, retval);
+
+  if (handle == -1)
+  {
+    string_free(retname);
+    return NULL;
+  }
+  unlink(retname);
+  return fdopen(handle, "w+");
 }
 
 char *

@@ -207,7 +207,13 @@ void close_stderr_out(void);
    Store the result also in 'retval' if it is != NULL. This function
    creates the file to make sure that it is really unique. That means
    the application is responsible for deleting this file */
-char *unique_name(char *before, char *retval = (char *) 0);
+char *unique_name(const char *before, char *retval = (char *) 0);
+
+/* Same as above, but returns the (already unlinked) file opened for
+   update. Needed by the setedit library.
+*/
+std::FILE *unique_name_f(char *&retname, const char *before,
+                         char *retval = (char *) 0);
 
 
 /*

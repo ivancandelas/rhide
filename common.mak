@@ -271,11 +271,11 @@ endif
 ifneq ($(strip $(gpr2mak)),)
 %.mak: %.gpr $(copyrite.exe)
 	@$(update_gpr_file) $(notdir $<) > /dev/null
-	@$(gpr2mak) -d -r- -o - $(notdir $<) > __tmp__.mak
-	@$(copyrite.exe) __tmp__.mak > /dev/null
-	@$(move-if-change) __tmp__.mak $@ > /dev/null
+	@$(gpr2mak) -d -r- -o - $(notdir $<) > __tmp__$(notdir $*).mak
+	@$(copyrite.exe) __tmp__$(notdir $*).mak > /dev/null
+	@$(move-if-change) __tmp__$(notdir $*).mak $@ > /dev/null
 	@touch -r $@ $(notdir $<)
-	@rm -f __tmp__.mak
+	@rm -f __tmp__$(notdir $*).mak
 	@$(update_src_file) $@ $(srcdir)/$(notdir $@) > /dev/null
 	@$(update_src_file) $< $(srcdir)/$(notdir $<) > /dev/null
 endif

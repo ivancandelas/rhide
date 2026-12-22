@@ -1,0 +1,176 @@
+diff --git a/tvision/classes/unix/unixscr.cc b/tvision/classes/unix/unixscr.cc
+index 4e7b786..af121f7 100644
+--- a/tvision/classes/unix/unixscr.cc
++++ b/tvision/classes/unix/unixscr.cc
+@@ -12,6 +12,8 @@ TODO:
+ Mouse reporting not disabled at exit!!!
+ 
+ */
++// ncurses 6.x hides struct _win_st unless this is defined; we touch _flags.
++#define NCURSES_INTERNALS 1
+ #include <tv/configtv.h>
+ 
+ #define Uses_TScreen
+@@ -45,6 +47,7 @@ Mouse reporting not disabled at exit!!!
+ #include <tv/unix/key.h>
+ #include <tv/unix/mouse.h>
+ #include <tv/linux/mouse.h>
++#include <tv/unix/utf8.h>
+ 
+ #ifdef TVOSf_Darwin
+  // MacOSX defines NCURSES_OPAQUE as 1 which generates problems
+@@ -509,6 +512,11 @@ void TScreenUNIX::writeBlock(int dst, int len, ushort *old, ushort *src)
+        {
+         case XTERM_TERMINAL:
+         case GENER_TERMINAL:
++             if (TVTerminalIsUTF8())
++               {
++                p+=TVPutCharUTF8(p,code);
++                break;
++               }
+              code=PC2curses[code];
+              needAltSet=code & A_ALTCHARSET;
+              if (needAltSet && !altSet)
+@@ -728,7 +736,8 @@ void TScreenUNIX::Resume()
+      case XTERM_TERMINAL:
+      case GENER_TERMINAL:
+           // Select IBM PC chars
+-          SendToTerminal("\e(U");
++          if (!TVTerminalIsUTF8())
++             SendToTerminal("\e(U");
+           #ifdef TVOSf_FreeBSD
+           // Disable autowrapping
+           SendToTerminal("\e[?7l");
+diff --git a/tvision/classes/unix/xtermkey.cc b/tvision/classes/unix/xtermkey.cc
+index 1acc5ad..4b0c280 100644
+--- a/tvision/classes/unix/xtermkey.cc
++++ b/tvision/classes/unix/xtermkey.cc
+@@ -28,6 +28,8 @@
+ #define Uses_ioctl
+ #define Uses_TEvent
+ #define Uses_TGKey
++#define Uses_TVCodePage
++#define Uses_string
+ #define Uses_FullSingleKeySymbols
+ #include <tv.h>
+ 
+@@ -38,6 +40,7 @@
+ #include <fcntl.h>
+ 
+ #include <tv/unix/xtkey.h>
++#include <tv/unix/utf8.h>
+ #include <tv/linux/log.h>
+ 
+ int            TGKeyXTerm::hIn=-1;
+@@ -718,6 +721,25 @@ int TGKeyXTerm::GetKeyParsed()
+     return -3;
+    }
+ 
++ // Multibyte UTF-8 character, convert it to the 8 bits input code page
++ if (nextVal>=0xC2 && nextVal<0xF5 && TVTerminalIsUTF8())
++   {
++    int extra=nextVal<0xE0 ? 1 : (nextVal<0xF0 ? 2 : 3);
++    unsigned u=nextVal & (0x3F>>extra);
++    while (extra--)
++      {
++       int c=fgetc(fIn);
++       if (c==EOF || (c & 0xC0)!=0x80)
++         {// Broken sequence, don't loose the last one
++          nextKey=c==EOF ? -1 : c;
++          return '?';
++         }
++       u=(u<<6) | (c & 0x3F);
++      }
++    uchar conv=u<0xFFFF ? TVCodePage::convertU16_2_InpCP(u) : 0;
++    return conv ? conv : '?';
++   }
++
+  return nextVal;
+ }
+ 
+diff --git a/tvision/classes/unix/xtermscr.cc b/tvision/classes/unix/xtermscr.cc
+index 1ea10eb..0fb9ea9 100644
+--- a/tvision/classes/unix/xtermscr.cc
++++ b/tvision/classes/unix/xtermscr.cc
+@@ -42,6 +42,7 @@
+ #include <tv/unix/xtkey.h>
+ #include <tv/unix/mouse.h>
+ #include <tv/unix/xtmouse.h>
++#include <tv/unix/utf8.h>
+ #include <tv/linux/log.h>
+ 
+ struct termios TScreenXTerm::outTermiosOrig;
+@@ -518,6 +519,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
+        else
+           mapColor(col);
+       }
++    if (TVTerminalIsUTF8())
++      {
++       char seq[4];
++       fwrite(seq,1,TVPutCharUTF8(seq,code),stdout);
++       continue;
++      }
+     // Convert the value to something in the ISO-Latin-1 range.
+     // Use the DEC graphics for some values in the control range.
+     if (code==12 || code==14)
+diff --git a/tvision/include/tv/unix/utf8.h b/tvision/include/tv/unix/utf8.h
+new file mode 100644
+index 0000000..3ad64f5
+--- /dev/null
++++ b/tvision/include/tv/unix/utf8.h
+@@ -0,0 +1,55 @@
++/* Helpers to talk to UTF-8 terminals.
++   Added for the RHIDE Linux x86_64 port, 2026. GPL, see copying.
++   Turbo Vision keeps 8 bits characters internally, here we convert them
++   from/to the application code page when the locale uses UTF-8. */
++#ifndef TV_UNIX_UTF8_HEADER_INCLUDED
++#define TV_UNIX_UTF8_HEADER_INCLUDED
++
++#include <stdlib.h>
++#include <strings.h>
++
++// The locale is the only hint we have about the encoding of the terminal
++static inline int TVTerminalIsUTF8()
++{
++ static int cached=-1;
++ if (cached==-1)
++   {
++    const char *l=getenv("LC_ALL");
++    if (!l || !*l) l=getenv("LC_CTYPE");
++    if (!l || !*l) l=getenv("LANG");
++    const char *e=l ? strchr(l,'.') : NULL;
++    cached=e && (strncasecmp(e+1,"UTF-8",5)==0 || strncasecmp(e+1,"UTF8",4)==0);
++   }
++ return cached;
++}
++
++// Stores the UTF-8 sequence (up to 3 bytes), returns the length
++static inline int TVPutUTF8(char *p, unsigned u)
++{
++ if (u<0x80)
++   {
++    p[0]=u;
++    return 1;
++   }
++ if (u<0x800)
++   {
++    p[0]=0xC0 | (u>>6);
++    p[1]=0x80 | (u & 0x3F);
++    return 2;
++   }
++ p[0]=0xE0 | (u>>12);
++ p[1]=0x80 | ((u>>6) & 0x3F);
++ p[2]=0x80 | (u & 0x3F);
++ return 3;
++}
++
++// Same but for a character in the application code page
++static inline int TVPutCharUTF8(char *p, uchar code)
++{
++ unsigned u=TVCodePage::convertCP_2_U16(code);
++ // Internal codes without Unicode are mapped to the private area
++ if (u<32 || u==127 || (u>=0xE000 && u<0xF900) || u==0xFFFF)
++    u=code>=32 && code<127 ? code : ' ';
++ return TVPutUTF8(p,u);
++}
++#endif

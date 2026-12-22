@@ -39,7 +39,7 @@ ExpandFileNameToThePointWhereTheProgramWasLoaded(const char *s)
 }
 
 void
-RunExternalProgram(char *, unsigned, char *)
+RunExternalProgram(char *, unsigned, const char *)
 {
 }
 

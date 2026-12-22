@@ -55,13 +55,25 @@ install_data_files_common=rhide_.env
 install_data_files_Linux=eterm-rhide
 install_data_files=$(install_data_files_common) $(install_data_files_$(rhide_OS))
 
-main_executables=gpr2mak.exe gprexp.exe idegc.exe rhgdb/rhgdb.exe
+# GDB_SRC=no (set by configure) selects the build without the integrated
+# debugger: no libgdb, no rhgdb, and rhide is linked from ide.exe.
+ifeq ($(strip $(GDB_SRC)),no)
+rhide_main=ide.exe
+rhgdb_main=
+libgdb_h=
+else
+rhide_main=idegc.exe
+rhgdb_main=rhgdb/rhgdb.exe
+libgdb_h=libgdb/libgdbrh.h
+endif
+
+main_executables=gpr2mak.exe gprexp.exe $(rhide_main) $(rhgdb_main)
 
 include $(RHIDESRC)/common.mak
 
-programs=gpr2mak.exe idegc.exe rhgdb/rhgdb.exe gprexp.exe
+programs=gpr2mak.exe $(rhide_main) $(rhgdb_main) gprexp.exe
 
-all:: libgdb/libgdbrh.h init.version $(programs)
+all:: $(libgdb_h) init.version $(programs)
 
 # these are the targets, which cannot build with RHIDE
 
@@ -91,7 +103,7 @@ idegc.exe ide.exe gpr2mak.exe gprexp.exe:: ideversi.cc
 idegc.exe:: rhide.mak force
 	$(MAKE) -f rhide.mak $(FLAGS_TO_PASS)
 
-rhide.exe:: idegc.exe
+rhide.exe:: $(rhide_main)
 	$(LN_SF) $< $@
 
 rhide: rhide.exe
@@ -227,9 +239,9 @@ init.version: ideversi.cc rhgdb/version.cc
 ideversi.cc: ideversi.in common.mak
 	@sed -e s,@version@,$(VERSION),g \
 	    -e "s/WARN/This file is generated automatically, do not edit!/g" \
-          $(srcdir)/ideversi.in > _vers_
-	@$(move-if-change) _vers_ $@
-	@-rm -f _vers_
+          $(srcdir)/ideversi.in > $(notdir $@).tmp
+	@$(move-if-change) $(notdir $@).tmp $@
+	@-rm -f $(notdir $@).tmp
 
 clean::
 	rm -f ideversi.cc
@@ -237,9 +249,9 @@ clean::
 rhgdb/version.cc: rhgdb/version.in common.mak
 	@sed -e s,@version@,$(VERSION),g \
 	    -e "s/WARN/This file is generated automatically, do not edit!/g" \
-          $(srcdir)/rhgdb/version.in > _vers_
-	@$(move-if-change) _vers_ $@
-	-rm -f _vers_
+          $(srcdir)/rhgdb/version.in > $(notdir $@).tmp
+	@$(move-if-change) $(notdir $@).tmp $@
+	-rm -f $(notdir $@).tmp
 
 distrib.src: check_perms init.version touch_gprs
 	$(MAKE) $(FLAGS_TO_PASS) gpr2mak.exe
@@ -265,7 +277,7 @@ install.rhgdb:
 
 install.programs: all install.rhgdb
 	$(INSTALL_DIR) $(prefix)/$(install_bindir)
-	$(INSTALL_PROGRAM) idegc.exe $(prefix)/$(install_bindir)/$(INSTALLED_RHIDE)
+	$(INSTALL_PROGRAM) $(rhide_main) $(prefix)/$(install_bindir)/$(INSTALLED_RHIDE)
 	$(INSTALL_PROGRAM) gpr2mak.exe $(prefix)/$(install_bindir)/$(INSTALLED_GPR2MAK)
 ifeq ($(use_upx),yes)
 	$(UPX) $(addprefix $(prefix)/$(install_bindir)/, \

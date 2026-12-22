@@ -1721,7 +1721,7 @@ host_os=`echo $ac_cv_host | sed 's/^\([^-]*\)-\([^-]*\)-\(.*\)$/\3/'`
 subdirs="$subdirs libtvuti"
 
 case "$host" in
-  i?86-*-linux*) rhide_OS=Linux ;;
+  i?86-*-linux*|x86_64-*-linux*) rhide_OS=Linux ;;
   i?86-pc-msdosdjgpp) rhide_OS=DJGPP ;;
   *-pc-cygwin) rhide_OS=CYGWIN ;;
   *) { { echo "$as_me:1727: error: $host is not supported (yet). Sorry." >&5
@@ -2300,7 +2300,7 @@ GDB_SRC_OLD="$rh_cv_path_GDB_SRC_OLD"
 echo "$as_me:2300: result: $GDB_SRC_OLD" >&5
 echo "${ECHO_T}$GDB_SRC_OLD" >&6
 if test "$GDB_SRC_OLD" = no; then
-  if test "x" = x; then
+  if test "xno-gdb" = x; then
     { { echo "$as_me:2304: error: Could not find GDB sources.
     Please give me a hint by setting the variable GDB_SRC_OLD" >&5
 echo "$as_me: error: Could not find GDB sources.
@@ -2308,9 +2308,9 @@ echo "$as_me: error: Could not find GDB sources.
    { (exit 1); exit 1; }; }
   else
     { echo "$as_me:2310: WARNING: Could not find GDB sources.
-    " >&5
+    building without the integrated debugger" >&5
 echo "$as_me: WARNING: Could not find GDB sources.
-    " >&2;}
+    building without the integrated debugger" >&2;}
   fi
 fi
 
@@ -2326,7 +2326,7 @@ else
 if test "$rhide_OS" = DJGPP; then
   GDB_OBJ=$GDB_SRC
 else
-mkdir gdb_obj
+mkdir -p gdb_obj
 GDB_OBJ=`pwd`/gdb_obj
 fi
 
@@ -2336,7 +2336,7 @@ echo "${ECHO_T}$GDB_OBJ" >&6
 
 SET_LIBS="pcre bz2 z"
 if test -f $SETOBJ/libeasyd.a; then
-  SET_LIBS="$SET_LIBS easyd settv"
+  SET_LIBS="$SET_LIBS settv easyd"
 else
   SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS $SET_OBJ/easydiag.a"
 fi

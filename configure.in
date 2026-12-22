@@ -7,7 +7,7 @@ AC_CANONICAL_HOST
 AC_CONFIG_SUBDIRS(libtvuti)
 
 case "$host" in
-  i?86-*-linux*) rhide_OS=Linux ;;
+  i?86-*-linux*|x86_64-*-linux*) rhide_OS=Linux ;;
   i?86-pc-msdosdjgpp) rhide_OS=DJGPP ;;
   *-pc-cygwin) rhide_OS=CYGWIN ;;
   *) AC_MSG_ERROR([$host is not supported (yet). Sorry.]) ;;
@@ -127,7 +127,7 @@ if test "$GDB_SRC" = no; then
   $DJDIR/gnu/$gdb_version \
   /usr/local/src/$gdb_version \
   /usr/src/$gdb_version"
-  RH_CHECK_FILE_LIST(GDB_SRC_OLD,gdb/main.c,$GDB_SRC_SEARCH,[GDB sources])
+  RH_CHECK_FILE_LIST(GDB_SRC_OLD,gdb/main.c,$GDB_SRC_SEARCH,[GDB sources],[building without the integrated debugger])
   GDB_SRC="$GDB_SRC_OLD"
 fi
 
@@ -136,7 +136,7 @@ AC_CACHE_CHECK([GDB objects],GDB_OBJ,
 if test "$rhide_OS" = DJGPP; then
   GDB_OBJ=$GDB_SRC
 else
-mkdir gdb_obj
+mkdir -p gdb_obj
 GDB_OBJ=`pwd`/gdb_obj
 fi
 AC_SUBST(GDB_OBJ)
@@ -144,7 +144,7 @@ AC_SUBST(GDB_OBJ)
 
 SET_LIBS="pcre bz2 z"
 if test -f $SETOBJ/libeasyd.a; then
-  SET_LIBS="$SET_LIBS easyd settv"
+  SET_LIBS="$SET_LIBS settv easyd"
 else
   SET_SPECIAL_LDFLAGS="$SET_SPECIAL_LDFLAGS $SET_OBJ/easydiag.a"
 fi

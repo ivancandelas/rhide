@@ -42,6 +42,11 @@
  "RHIDE_COMPILE."#from"."#to,\
  "$(RHIDE_COMPILE."#ref"."#to")"
 
+/* __() is only an xgettext marker here; it must expand without parentheses
+   because it is used inside concatenated string literals. */
+#undef __
+#define __(msg) msg
+
 static char *default_variables[] = {
  "RHIDE_GCC",
  "gcc",
