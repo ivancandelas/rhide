@@ -2431,7 +2431,7 @@ init_rhide(int _argc, char **_argv)
 
   char *spec =
     string_dup("INFOPATH=$(subst $(RHIDE_SPACE),$(RHIDE_PATH_SEPARATOR),\
-$(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) /usr/share/info /usr/info \
+$(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) $(RHIDE_BIN_DIR)/../share/info /usr/share/info /usr/info \
 /usr/local/share/info /usr/local/info))");
   char *tmp = expand_rhide_spec(spec);
 
@@ -2460,6 +2460,7 @@ $(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) /usr/share/info /usr/info \
                "/de/LC_MESSAGES/rhide.mo",
                ",",
                locale_dir, " ",
+               "$(RHIDE_BIN_DIR)/../share/locale "
                "/usr/local/share/locale ",
                "/usr/share/locale",
                "),$(wildcard $(file))))))", NULL);

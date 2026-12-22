@@ -41,6 +41,21 @@ index 4e7b786..af121f7 100644
            #ifdef TVOSf_FreeBSD
            // Disable autowrapping
            SendToTerminal("\e[?7l");
+diff --git a/tvision/classes/unix/xtermdis.cc b/tvision/classes/unix/xtermdis.cc
+index cdf7b06..d9df327 100644
+--- a/tvision/classes/unix/xtermdis.cc
++++ b/tvision/classes/unix/xtermdis.cc
+@@ -266,8 +266,8 @@ int TDisplayXTerm::SetDisPaletteColorsXT(int from, int number, TScreenColor *col
+ }
+ 
+ void TDisplayXTerm::ResetPaletteColorsXT()
+-{// Just setup a default palette
+- SetDisPaletteColorsXT(0,16,PC_BIOSPalette);
++{// OSC 104: go back to the palette configured by the user in the terminal
++ fputs("\E]104\x7",stdout);
+ }
+ 
+ // Eterm code, Linux console style
 diff --git a/tvision/classes/unix/xtermkey.cc b/tvision/classes/unix/xtermkey.cc
 index 1acc5ad..4b0c280 100644
 --- a/tvision/classes/unix/xtermkey.cc
@@ -89,7 +104,7 @@ index 1acc5ad..4b0c280 100644
  }
  
 diff --git a/tvision/classes/unix/xtermscr.cc b/tvision/classes/unix/xtermscr.cc
-index 1ea10eb..9256fe4 100644
+index 1ea10eb..51bef22 100644
 --- a/tvision/classes/unix/xtermscr.cc
 +++ b/tvision/classes/unix/xtermscr.cc
 @@ -42,6 +42,7 @@
@@ -100,7 +115,27 @@ index 1ea10eb..9256fe4 100644
  #include <tv/linux/log.h>
  
  struct termios TScreenXTerm::outTermiosOrig;
-@@ -336,6 +337,20 @@ void TScreenXTerm::Resume()
+@@ -210,7 +211,10 @@ TScreenXTerm::TScreenXTerm()
+     if (parseUserPalette())
+        setPaletteColors(0,16,UserStartPalette);
+     else
++      {
+        SetDisPaletteColorsXT(0,16,ActualPalette);
++       paletteModified=1; // So it is restored in Suspend
++      }
+     setCrtModeRes_p=SetCrtModeXT;
+    }
+  // This is what GNU/Debian Woody uses by default
+@@ -276,7 +280,7 @@ void TScreenXTerm::Suspend()
+  // That's the default, we don't know the original values
+  fputs("\E(B\E)0\xF",stdout);
+  // Restore cursor position, attributes and charset
+- fputs("\E8",stdout);
++ fputs("\E[0m\E8",stdout);
+  // Ensure all is processed before leaving
+  fflush(stdout);
+  // Restore console mode, I think drain is better here, but the previous flush
+@@ -336,6 +340,20 @@ void TScreenXTerm::Resume()
   //setVideoMode(screenMode);
   // Set our cursor shape
   setCursorType(oldCursorLines);
@@ -121,7 +156,7 @@ index 1ea10eb..9256fe4 100644
   LOG("TScreenXTerm Resume");
  }
  
-@@ -518,6 +533,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
+@@ -518,6 +536,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
         else
            mapColor(col);
        }

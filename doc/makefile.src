@@ -22,7 +22,7 @@ install_doc_files=rhide.txt
 
 include $(RHIDESRC)/common.mak
 
-MAKEINFO=makeinfo -I $(srcdir)
+MAKEINFO=makeinfo --disable-encoding -I $(srcdir)
 
 all:: doc
 
