@@ -97,7 +97,9 @@ fi
 unset CFLAGS CXXFLAGS
 
 cd build
-if [ ! -f config.env ]; then
+# configure prepares the directory of the online help only if it finds makeinfo
+if [ ! -f config.env ] ||
+   { [ ! -d doc ] && command -v makeinfo > /dev/null; }; then
   say "configuring RHIDE"
   TV_INC=$tv/include TVOBJ=$tv/makes SETSRC=$set SETOBJ=$set/makes \
     run configure.log ../configure

@@ -184,6 +184,37 @@ index ca11e1f..8cc8869 100644
  /**[txh]********************************************************************
  
    Description:
+diff --git a/tvision/classes/linux/linuxdis.cc b/tvision/classes/linux/linuxdis.cc
+index d095832..a81418e 100644
+--- a/tvision/classes/linux/linuxdis.cc
++++ b/tvision/classes/linux/linuxdis.cc
+@@ -136,8 +136,24 @@ void TDisplayLinux::GetCursorPos(unsigned &x, unsigned &y)
+  char s[40];
+ 
+  fputs("\E[6n",fOut);
+- *s=0;
+- fgets(s,sizeof(s)-1,TGKeyLinux::fIn); // Response is \E[y;xR
++ fflush(fOut);
++ // Response is \E[y;xR, it can be delayed, i.e. using ssh
++ unsigned len=0;
++ int c=0, retries=50;
++ while (c!='R' && len<sizeof(s)-1)
++   {
++    c=fgetc(TGKeyLinux::fIn);
++    if (c!=EOF)
++       s[len++]=c;
++    else
++      {
++       clearerr(TGKeyLinux::fIn);
++       if (!retries--)
++          break;
++       usleep(10000);
++      }
++   }
++ s[len]=0;
+ 
+  if (sscanf(s,"\E[%d;%dR",&y,&x)==2)
+    {
 diff --git a/tvision/classes/linux/linuxkey.cc b/tvision/classes/linux/linuxkey.cc
 index 5f100eb..fa1c99e 100644
 --- a/tvision/classes/linux/linuxkey.cc

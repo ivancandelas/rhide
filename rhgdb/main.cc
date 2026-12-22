@@ -947,7 +947,7 @@ init_rhgdb(int __crt0_argc, char **__crt0_argv)
   parse_commandline(__crt0_argc, __crt0_argv);
 
   TScreen::suspend();
-  fprintf(stderr, _("This is %s. Copyright (c) 1996-2001 by Robert H”hne\n"),
+  fprintf(stderr, _("This is %s. Copyright (c) 1996-2001 by Robert Hoehne\n"),
           RHGDBVersion);
   TScreen::resume();
   init_syntax();

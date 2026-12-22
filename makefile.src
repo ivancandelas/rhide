@@ -83,7 +83,8 @@ all:: init.version $(programs)
 
 needed: init.version
 
-rhgdb/rhgdb.exe:: rhgdb/version.cc
+# its own makefile knows if there is something to do
+rhgdb/rhgdb.exe:: rhgdb/version.cc force
 	$(MAKE) -C rhgdb $(FLAGS_TO_PASS)
 
 gprexp.exe:: gprexp.mak force

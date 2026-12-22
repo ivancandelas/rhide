@@ -3,51 +3,77 @@
 RHIDE is a text mode IDE for C, C++ and other GNU compilers that looks and
 works like the Borland Turbo C++ IDE.
 
-This is an **unofficial, modified fork** of RHIDE 1.5, released in February 2003
-by its original author, **Robert Höhne** (<https://sourceforge.net/projects/rhide/>). The original author is not involved
-in this fork. The unmodified 1.5 sources are tagged `rhide-1.5-orig`;
-`git diff rhide-1.5-orig` shows every change.
+This is an **unofficial, modified fork** of RHIDE 1.5, released in February 2003.
+
+* Original author: **Robert Höhne** (<https://sourceforge.net/projects/rhide/>).
+  The original author is not involved in this fork.
+* Author of this fork, 2026: **Ivan Candelas**.
+
+The original 1.5 sources are tagged `rhide-1.5-orig`; `git diff rhide-1.5-orig`
+shows every change. Only `conio.o`, a DJGPP (DOS) object file, was left out.
 
 ## Building
 
-    sudo apt install g++ make git gettext libncurses-dev libgpm-dev \
+    sudo apt install g++ make git gettext gdb libncurses-dev libgpm-dev \
                      libpcre3-dev libbz2-dev zlib1g-dev texinfo
     ./build-linux.sh
     ./build-linux.sh install        # to ~/.local, or give another prefix
 
 Without the `-dev` packages the script unpacks them into `deps/` itself on
-Debian/Ubuntu. `texinfo` is only needed for the online help. The script
+Debian/Ubuntu. `texinfo` is only needed for the online help, `gdb` to debug.
+Run it from the source with `build/rhide file.c` or `build/rhide project`. The script
 downloads and builds the two libraries RHIDE is based on, both maintained by
 Salvador E. Tropea:
 
 * [Turbo Vision](https://github.com/set-soft/tvision), with
   `patches/tvision-linux.patch` applied
-* [setedit](https://github.com/set-soft/setedit), the editor
+* [setedit](https://github.com/set-soft/setedit), the editor, with
+  `patches/setedit-linux.patch` applied
 
 ## Changes in 2026
 
 * Builds as a 64 bit program with GCC 13 and current Turbo Vision and setedit.
-* UTF-8 terminals: frames, symbols and keyboard input.
+* The integrated debugger works again. It starts the `gdb` of the system
+  as a separate program and uses its machine interface (GDB/MI), instead of
+  needing the sources of GDB 5.x. Breakpoints, stepping, watches, call stack,
+  evaluate, registers, disassembler, data and stack windows. Set `RHIDE_GDB` to
+  use another `gdb`. `rhgdb`, the standalone debugger, is built too.
+* UTF-8: frames, symbols, keyboard, and the files you edit (see below).
+* Works in the Linux text console with UTF-8, not only in terminal emulators.
 * Understands the messages of current GCC versions (`file:line:column:`, notes,
   source context). Before, any warning was taken as an error.
 * Correct program exit codes and memory display, screen redraw after running a
-  program, safe parallel `make`.
-* The integrated debugger is optional (see below).
+  program, terminal colors restored on exit, safe parallel `make`.
+
+Modified files say so at the top, except the project files (`.gpr`) and the
+makefiles generated from them (`.mak`).
+
+## UTF-8 files
+
+The editor still uses one byte for each character internally. Accented letters
+and frames have their own code, and any other symbol of the file (`€`, `—`, `✓`)
+gets a spare one, so it is shown correctly and saved unchanged.
+
+* There is room for about 25 different symbols of that kind in one session. A
+  file with more, such as one written in Greek or Russian, is shown as bytes after
+  a warning, and it is saved without changes.
+* Characters that use two columns (Chinese, Japanese, emoji) or none
+  (combining accents) are shown as `?`, but saved correctly.
+* Files that are not UTF-8, for example ISO-8859-1, keep their encoding.
 
 ## Known limitations
 
-* **No integrated debugger.** It needs GDB 5.x linked in, which is from 2002 and
-  does not understand current executables. Use `gdb` separately. The code is
-  still there and used if `configure` finds the GDB 5.x sources, but this has
-  not been tested in this fork.
-* The editor uses 8 bit characters. Files with non-ASCII UTF-8 text show two or
-  three symbols for each such character, and new accented characters are saved as
-  ISO-8859-1.
-* Tested in a tmux terminal on Ubuntu 24.04, not on the bare Linux text console.
+* Tested only on Ubuntu 24.04: in tmux, and in the text console of a virtual
+  machine. Other terminals and distributions should work, but were not tried.
+* Files with DOS line ends are saved with Unix ones.
+* Hardware watchpoints and remote debugging have no interface.
+* The DOS and Windows versions of the original were not tested, and the debugger
+  is now for Unix only.
 
 ## License
 
 GNU General Public License, version 2 or (at your option) any later version; see
-`COPYING` and `COPYING.RH`. RHIDE is Copyright (C) 1996-2003 Robert Höhne. The
+`COPYING` and `COPYING.RH`. RHIDE is Copyright (C) 1996-2003 Robert Höhne,
+and the changes of this fork are Copyright (C) 2026 Ivan Candelas. The
 library in `librhuti/` can also be used without restrictions, see
 `librhuti/COPYING.RHU`.

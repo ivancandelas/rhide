@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -421,7 +422,6 @@ OpenViewer(char *_fname, int line, Boolean from_debugger, Boolean only_focus)
   int i, count;
   Boolean found;
   char *_bname, *bname;
-  fprintf(stderr, "searching %s\n", _fname);
   char *fname = find_file(_fname, _bname, found);
   char full_name[512];
   TCEditor *editor;
