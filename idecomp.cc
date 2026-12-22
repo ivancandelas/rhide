@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_MsgBox
 #include "rhide.h"
 
@@ -173,19 +174,39 @@ check_user_messages(TMsgCollection & errs)
 
 #define ASSEMBLER_MESSAGES "Assembler messages:"
 
+/*
+   GCC prints the affected source below each message like
+       4 |   int q;
+         |       ^
+   These lines are only noise in the message window.
+*/
+static bool
+is_source_context(const char *line)
+{
+  if (*line != ' ')
+    return false;
+  while (*line == ' ')
+    line++;
+  while (rh_isdigit(*line))
+    line++;
+  while (*line == ' ')
+    line++;
+  return *line == '|' && (line[1] == ' ' || line[1] == 0);
+}
+
 static Boolean
 check_compile_c_errors(TMsgCollection & errs)
 {
   Boolean retval = True;
   static char _buffer[512];
   char *tmp, *fname, *temp;
-  int lineno;
+  int lineno, column;
   msgType error;
 
   if (open_errfile(cpp_errname) == False)
     return False;
 /* Scan the file for messages. Each message is of the form:
-   filename:[lineno:] [Warning] [message]
+   filename:[lineno:[column:]] [Warning] [message]
    or
    In file included from FILE:LINE[,:]
    or
@@ -195,6 +216,9 @@ check_compile_c_errors(TMsgCollection & errs)
   while (next_error_line() >= 0)
   {
     error = msgError;
+    column = 1;
+    if (is_source_context(buffer))
+      continue;
     if (strncmp(buffer, "Control-Break Pressed", 21) == 0)
     {
       errs.insert(new MsgRec(NULL, _("Control-Break Pressed"), msgError));
@@ -327,6 +351,34 @@ check_compile_c_errors(TMsgCollection & errs)
        */
       while (*temp && *temp == ' ')
         temp++;
+      /*
+         newer versions of GCC print also the column
+       */
+      if (lineno > 0 && rh_isdigit(*temp))
+      {
+        tmp = temp;
+        while (rh_isdigit(*tmp))
+          tmp++;
+        if (*tmp == ':')
+        {
+          sscanf(temp, "%d", &column);
+          temp = tmp + 1;
+          while (*temp && *temp == ' ')
+            temp++;
+        }
+      }
+      if (strncmp(temp, "note:", 5) == 0 ||
+          strncmp(temp, "required ", 9) == 0 ||
+          strncmp(temp, "recursively required ", 21) == 0 ||
+          strncmp(temp, "in ", 3) == 0)
+        error = msgMessage;
+      else if (strncmp(temp, "error:", 6) == 0)
+      {
+        /* the message window already shows the type */
+        temp += 6;
+        while (*temp && *temp == ' ')
+          temp++;
+      }
       if (strncasecmp(temp, "warning:", 8) == 0)
       {
         error = msgWarning;
@@ -364,7 +416,7 @@ check_compile_c_errors(TMsgCollection & errs)
      */
     if (lineno == 0 && error == msgError)
       error = msgMessage;
-    errs.insert(new MsgRec(fname, temp, error, lineno));
+    errs.insert(new MsgRec(fname, temp, error, lineno, column));
     if (error == msgError)
       retval = False;
   }
@@ -752,7 +804,23 @@ RunCompiler(char *cmd, const char *source_name, const char *dest_name)
   ShowMessages(errs, False);
   FindFile(dest_name, dname);
   remove(dname);
+  /*
+     the messages are parsed, so they must not be translated
+   */
+  char *old_lc_all = getenv("LC_ALL");
+
+  if (old_lc_all)
+    old_lc_all = string_dup(old_lc_all);
+  setenv("LC_ALL", "C", 1);
   int run_ret = RunProgram(cmd, True, True);
+
+  if (old_lc_all)
+  {
+    setenv("LC_ALL", old_lc_all, 1);
+    string_free(old_lc_all);
+  }
+  else
+    unsetenv("LC_ALL");
 
   if (run_ret != 0)
     remove(dname);

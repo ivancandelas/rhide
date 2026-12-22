@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #include <string.h>
 #define Uses_TRect
 #define Uses_TKeys
@@ -17,6 +18,14 @@
 #define Uses_ideCommands
 #define Uses_SOStack
 #define Uses_TNoCaseSOSStringCollection
+/* The "three lines" symbol: 0xF0 in the PC code page, but Turbo Vision uses
+   its own ISO Latin 1 based one on Linux, where it is 0x01. */
+#ifdef __linux__
+#define SYSTEM_MENU_TITLE "~\001~"
+#else
+#define SYSTEM_MENU_TITLE _("~ð~")
+#endif
+
 #include <libide.h>
 #include <settvuti.h>
 
@@ -390,7 +399,7 @@ IDE::initMenuBar(TRect r)
     *new _TMenuItem(__("~U~serScreen"), cmUserScreen, kbAlF5, hcUserScreen,
                     "Alt+F5");
 
-  TSubMenu & space_menu = *new TSubMenu(_("~ð~"), kbAlSpace)
+  TSubMenu & space_menu = *new TSubMenu(SYSTEM_MENU_TITLE, kbAlSpace)
     + *new _TMenuItem(__("about RH~I~DE"), cmAbout, kbNoKey, hcAbout)
     + *new _TMenuItem(__("~s~mall bug report"), cmBugReportSmall, kbNoKey,
                       hcBugReportSmall) + *new _TMenuItem(__("~B~ug report"),

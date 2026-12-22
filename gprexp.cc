@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>

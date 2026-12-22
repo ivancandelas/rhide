@@ -1,5 +1,6 @@
 # Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details 
 # This file is part of RHIDE. 
+# Modified in 2026 for the x86_64 Linux port, see README.md
 #
 
 .SUFFIXES: .mak .gpr
@@ -347,7 +348,8 @@ endif
 
 $(prefix)/$(install_bindir)/%.install: %
 	$(INSTALL_DIR) $(prefix)/$(install_bindir)
-	-$(INSTALL_PROGRAM) $(subst .install,,$^) $(prefix)/$(install_bindir)
+	$(INSTALL_PROGRAM) $(subst .install,,$^) $(prefix)/$(install_bindir) 2>/dev/null \
+	  || $(INSTALL_DATA) $(subst .install,,$^) $(prefix)/$(install_bindir)
 	chmod 755 $(prefix)/$(install_bindir)/$(notdir $(subst .install,,$^))
 
 ifneq ($(strip $(install_bin_files)),)

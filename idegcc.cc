@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TDependency
 #define Uses_TProject
 #define Uses_TDepCollection
@@ -27,6 +28,9 @@
 #define Uses_ideCommands
 #define Uses_TIDEEditWindow
 #define Uses_TFileName
+#ifndef __DJGPP__
+#include <sys/wait.h>
+#endif
 #include <libide.h>
 
 #define Uses_TSCollection
@@ -116,6 +120,13 @@ RunProgram(const char *cmd,
   if (redir_stderr == True)
     cpp_errname = open_stderr();
   retval = system(cmd);
+#ifndef __DJGPP__
+  /* like the shell: exit code of the program or 128 + signal */
+  if (WIFEXITED(retval))
+    retval = WEXITSTATUS(retval);
+  else if (WIFSIGNALED(retval))
+    retval = 128 + WTERMSIG(retval);
+#endif
   setup_main_title();
   if (project)
     setup_title(project_name);

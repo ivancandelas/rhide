@@ -1,3 +1,4 @@
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 /* Copyright (C) 1996-2003 Robert Höhne, see COPYING.RHU for details */
 #ifndef __rhutils_h
 #define __rhutils_h

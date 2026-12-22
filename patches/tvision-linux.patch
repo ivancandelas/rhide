@@ -89,7 +89,7 @@ index 1acc5ad..4b0c280 100644
  }
  
 diff --git a/tvision/classes/unix/xtermscr.cc b/tvision/classes/unix/xtermscr.cc
-index 1ea10eb..0fb9ea9 100644
+index 1ea10eb..9256fe4 100644
 --- a/tvision/classes/unix/xtermscr.cc
 +++ b/tvision/classes/unix/xtermscr.cc
 @@ -42,6 +42,7 @@
@@ -100,7 +100,28 @@ index 1ea10eb..0fb9ea9 100644
  #include <tv/linux/log.h>
  
  struct termios TScreenXTerm::outTermiosOrig;
-@@ -518,6 +519,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
+@@ -336,6 +337,20 @@ void TScreenXTerm::Resume()
+  //setVideoMode(screenMode);
+  // Set our cursor shape
+  setCursorType(oldCursorLines);
++ // Not all the terminals keep the contents of the alternative buffer, so
++ // send our copy of the screen again.
++ if (screenBuffer)
++   {
++    ushort *line=new ushort[screenWidth];
++    for (unsigned y=0; y<screenHeight; y++)
++       {
++        ushort *orig=screenBuffer+y*screenWidth;
++        memcpy(line,orig,screenWidth*sizeof(ushort));
++        writeBlock(y*screenWidth,screenWidth,orig,line);
++       }
++    DeleteArray(line);
++    fflush(stdout);
++   }
+  LOG("TScreenXTerm Resume");
+ }
+ 
+@@ -518,6 +533,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
         else
            mapColor(col);
        }

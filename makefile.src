@@ -1,5 +1,6 @@
 # Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details 
 # This file is part of RHIDE. 
+# Modified in 2026 for the x86_64 Linux port, see README.md
 #
 
 ifeq ($(strip $(RHIDESRC)),)
@@ -47,6 +48,14 @@ additional_bin_files=
 ifeq ($(rhide_OS),Linux)
 additional_bin_files=rhidex rhgdbx
 endif
+ifeq ($(strip $(GDB_SRC)),no)
+additional_bin_files:=$(filter-out rhgdbx,$(additional_bin_files))
+subdirs:=$(filter-out libgdb rhgdb librhgdb libtvgdb,$(subdirs))
+endif
+ifeq ($(shell which makeinfo 2>/dev/null),)
+# the online help needs makeinfo (texinfo package)
+subdirs:=$(filter-out doc,$(subdirs))
+endif
 install_bin_files=gpr2mak$(exe) gprexp$(exe) rhide$(exe) $(additional_bin_files)
 install_doc_files=readme.key COPYING COPYING.RH README.IDE RHIDE.BIN\
 	LINUX.TXT VCSA.SH
@@ -76,6 +85,10 @@ programs=gpr2mak.exe $(rhide_main) $(rhgdb_main) gprexp.exe
 all:: $(libgdb_h) init.version $(programs)
 
 # these are the targets, which cannot build with RHIDE
+
+# The programs share the libide, libtvuti, ... sub-makes, so build them one
+# after the other; each of these sub-makes still honours -j.
+.NOTPARALLEL:
 
 .PHONY: needed touch_gprs
 

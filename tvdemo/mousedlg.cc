@@ -1,3 +1,4 @@
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 /*---------------------------------------------------------*/
 /*                                                         */
 /*   Turbo Vision 1.0                                      */

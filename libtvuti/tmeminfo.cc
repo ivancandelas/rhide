@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TMemInfo
 #include <libtvuti.h>
 
@@ -38,7 +39,7 @@ scale_mem(unsigned long &b, int long_format)
   if (b <= v)
     return 'M';
   b /= 1024;
-  return 'K';
+  return 'G';
 }
 
 void
@@ -54,7 +55,7 @@ TIDEMemInfo::draw()
   uchar c = getColor(2);
 
   b.moveChar(0, ' ', c, size.x);
-  sprintf(dummy, "%ld%c/%ld%c", _v_mem, v, _p_mem, p);
+  sprintf(dummy, "%lu%c/%lu%c", _v_mem, v, _p_mem, p);
   b.moveStr(0, dummy, c);
   writeLine(0, 0, size.x, 1, b);
 }
@@ -93,17 +94,21 @@ TIDEMemInfo::get_mem_info(unsigned long &virt_mem, unsigned long &phys_mem)
 #ifdef __linux__
   {
     FILE *mem = fopen("/proc/meminfo", "r");
-    unsigned long buffers, sw_free, cached;
+    unsigned long val, sw_free = 0;
     char buf[1024];
 
-    fgets(buf, 1024, mem);
-    fscanf(mem, "Mem: %*d %*d %ld %*d %ld %ld\nSwap: %*d %*d %ld", &phys_mem,
-           &buffers, &cached, &sw_free);
-    fclose(mem);
-#if 0
-    phys_mem += buffers;
-#endif
-    phys_mem += cached;
+    phys_mem = 0;
+    if (mem)
+    {
+      while (fgets(buf, sizeof(buf), mem))
+      {
+        if (sscanf(buf, "MemAvailable: %lu kB", &val) == 1)
+          phys_mem = val * 1024;
+        else if (sscanf(buf, "SwapFree: %lu kB", &val) == 1)
+          sw_free = val * 1024;
+      }
+      fclose(mem);
+    }
     virt_mem = phys_mem + sw_free;
   }
 #else // __linux__
