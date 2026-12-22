@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_IDEConst
 #include "rhide.h"
 
@@ -215,6 +216,8 @@ IDEHint(ushort ctx)
         h(CreateDependencies,
           _("Create for all project items the dependencies"))
         h(WriteMake, _("write a makefile for this project"))
+        h(CompileCommands,
+          _("write the compile commands for clangd and other tools"))
 // Options
         h(OptionsMenu, _("Submenu for most of the options of RHIDE"))
 // Options/Directories

@@ -4,6 +4,7 @@
 #define Uses_ifpstream
 #define Uses_ofpstream
 #define Uses_MsgBox
+#define Uses_TProgram
 #define Uses_TProject
 #define Uses_TDepCollection
 #define Uses_TOptions
@@ -44,6 +45,32 @@ ReadProject(const char *prjname, bool from_ide)
   unsigned short version;
   TProject *_project;
 
+  if (IsTextProject(prjname))
+  {
+    bool new_version;
+
+    _project = ReadTextProject(prjname, new_version);
+    if (!_project)
+    {
+      const char *msg = new_version ?
+        _("This project was created with a newer RHIDE version and could not be used.")
+        : _("error reading projectfile %s\n");
+
+      if (from_ide)
+        messageBox(mfError | mfOKButton, msg, prjname);
+      else
+      {
+        fprintf(stderr, msg, prjname);
+        fprintf(stderr, "\n");
+      }
+      return NULL;
+    }
+    if (project_directory)
+      string_free(project_directory);
+    project_directory = getcwd(NULL, 512);
+    ClearFindCache();
+    return _project;
+  }
   ifile = open_ifpstream(prjname);
   if (ifile && ifile->good())
   {
@@ -96,6 +123,7 @@ ReadProject(const char *prjname, bool from_ide)
       DefaultFPCReservedWords(_project);
     if (!_RHIDEUserWords(_project))
       DefaultUserWords(_project);
+    UpdateKnownFlags(_project);
     if (version > 0 && !ifile->eof())
       LoadPrintSetUp(ifile);
     if (version < 1 || ifile->eof())
@@ -751,13 +779,13 @@ _PopProject()
 void
 SaveProject(TProject * _project, const char *_project_name)
 {
-  ofpstream *file = new ofpstream(_project_name);
-
-  file->writeString(PROJECT_IDENT);
-  *file << ProjectVersion;
-  *file << _project;
-  SavePrintSetUp(file);
-  delete(file);
+  if (SaveTextProject(_project, _project_name))
+    return;
+  if (TProgram::application)
+    messageBox(mfError | mfOKButton, _("Couldn't open %s"), _project_name);
+  else
+  {
+    fprintf(stderr, _("Couldn't open %s"), _project_name);
+    fprintf(stderr, "\n");
+  }
 }
-
-

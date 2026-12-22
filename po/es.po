@@ -3263,3 +3263,9 @@ msgstr "Este archivo tiene demasiados s¡mbolos Unicode distintos, o caracteres d
 
 msgid  "\r\nError! that's an interactive application, don't redirect stdout\r\n"
 msgstr "\r\n­Error! esta es una aplicaci¢n interactiva, no redirija stdout\r\n"
+
+msgid  "Write c~o~mpile_commands.json"
+msgstr "Crear c~o~mpile_commands.json"
+
+msgid  "write the compile commands for clangd and other tools"
+msgstr "escribe los comandos de compilaci¢n para clangd y otras herramientas"

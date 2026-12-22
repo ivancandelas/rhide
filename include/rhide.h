@@ -283,6 +283,14 @@ void OpenDisWin(int force_open = 0);
 class TProject;
 TProject *ReadProject(const char *, bool from_ide = true);
 void SaveProject(TProject * _project, const char *_project_name);
+
+/* idetext.cc */
+bool IsTextProject(const char *name);
+TProject *ReadTextProject(const char *name, bool & new_version);
+void UpdateKnownFlags(TProject * _project);
+bool SaveTextProject(TProject * _project, const char *name);
+bool WriteCompileCommands(const char *name = "compile_commands.json");
+
 void WriteMake(char *outname = NULL, int argc = 0, char *arg[] = NULL,
                bool default_vars = false);
 void put_breakline(FILE * f, int start_len, int max_len, const char *s);

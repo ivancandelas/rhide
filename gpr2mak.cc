@@ -75,7 +75,7 @@ main(int argc, char *argv[])
 {
   char *tmp;
   char *orig_dir;
-  bool default_vars = false;
+  bool default_vars = false, compile_commands = false, to_text = false;
 
   orig_dir = getcwd(NULL, PATH_MAX);
   string_dup(tmp, argv[0]);
@@ -148,6 +148,18 @@ $(wildcard $(path)/$(notdir ", tmp, "))))", NULL);
     {
       default_vars = false;
     }
+    if (strcmp(argv[i], "-c") == 0)
+    {
+      compile_commands = true;
+      continue;
+    }
+    if (strcmp(argv[i], "-t") == 0)
+    {
+      to_text = true;
+      // keep the variables in the names
+      expand_filenames = NULL;
+      continue;
+    }
     if (strcmp(argv[i], "-r") == 0)
     {
       recursive_make = 1;
@@ -213,6 +225,21 @@ $(wildcard $(path)/$(notdir ", tmp, "))))", NULL);
     return -3;
   }
   push_environment();
+  if (to_text)
+  {
+    // convert an old binary project
+    SaveProject(project, outname ? outname : project_name);
+    chdir(orig_dir);
+    return 0;
+  }
+  if (compile_commands)
+  {
+    // write compile_commands.json instead of a makefile
+    bool ok = outname ? WriteCompileCommands(outname) : WriteCompileCommands();
+
+    chdir(orig_dir);
+    return ok ? 0 : -5;
+  }
   AllDeps = all_deps;
   WriteMake(outname, argc, argv, default_vars);
   _WriteMake(all_deps, argc, argv, default_vars);

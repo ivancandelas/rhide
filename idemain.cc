@@ -453,6 +453,7 @@ IDE::update()
     D(cmMakeClear);
     D(cmShowProject);
     D(cmWriteMake);
+    D(cmCompileCommands);
   }
   else
   {
@@ -460,6 +461,7 @@ IDE::update()
     E(cmCloseProject);
     E(cmAddProjectItem);
     E(cmWriteMake);
+    E(cmCompileCommands);
     if (!project_count)
     {
       D(cmDelProjectItem);
@@ -1425,6 +1427,7 @@ IDE::handleEvent(TEvent & event)
           SC(Repaint);
           SC(Colors);
           SC(WriteMake);
+          SC2(CompileCommands, WriteCompileCommands);
           SC(Libraries);
           SC(WarningFlags);
           SC(OptimizationFlags);

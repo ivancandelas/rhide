@@ -3277,4 +3277,8 @@ msgstr "Schnell    Mittel   Langsam"
 msgid  "~R~everse mouse buttons"
 msgstr "~V~ertauschte Mausknîpfe"
 
+msgid  "Write c~o~mpile_commands.json"
+msgstr "Erzeuge c~o~mpile_commands.json"
 
+msgid  "write the compile commands for clangd and other tools"
+msgstr "schreibt die Compilerbefehle fÅr clangd und andere Werkzeuge"

@@ -69,8 +69,8 @@ ALL_OBJFILES=nodebobj/gpr2mak.o nodebobj/commands.o nodebobj/fstrcmp.o\
 	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
 	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
 	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
-	nodebobj/ideuser.o nodebobj/ideutil.o nodebobj/ideversi.o\
-	nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
+	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
 LIBRARIES=rh_comm.a
 SOURCE_NAME=$<
 OUTFILE=$@
@@ -416,4 +416,3 @@ clean::
 	$(MAKE) -f rh_comm.mak $(FLAGS_FOR_SUBPROJECTS) clean
 
 all:: gpr2mak.exe
-

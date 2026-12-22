@@ -60,7 +60,7 @@ C_P_LANG_FLAGS=
 C_FPC_LANG_FLAGS=
 C_F_LANG_FLAGS=
 C_ADA_LANG_FLAGS=
-LIBS=ide tvdem tvgdb tvuti rhuti set rhgdb rhtv 
+LIBS=ide tvdem tvgdb tvuti rhuti set rhgdb rhtv
 LD_EXTRA_FLAGS=
 C_EXTRA_FLAGS=-DRHIDE -DINTERNAL_DEBUGGER -DFOR_LIBSET
 LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\
@@ -78,8 +78,9 @@ ALL_OBJFILES=debobj/idedebug.o debobj/ideforma.o debobj/idegcc.o\
 	nodebobj/ideexter.o nodebobj/ideflags.o nodebobj/idehelp.o\
 	nodebobj/idehints.o nodebobj/idemak.o nodebobj/idemsg.o\
 	nodebobj/idercs.o nodebobj/idespec.o nodebobj/idestrm.o\
-	nodebobj/idesupp.o nodebobj/ideuser.o nodebobj/ideutil.o\
-	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/idesupp.o nodebobj/idetext.o nodebobj/ideuser.o\
+	nodebobj/ideutil.o nodebobj/ideversi.o nodebobj/openedit.o\
+	nodebobj/rhassert.o
 LIBRARIES=rh_comm.a
 SOURCE_NAME=$<
 OUTFILE=$@
@@ -394,59 +395,59 @@ NO_LINK=libide/libide.a librhgdb/librhgdb.a librhuti/librhuti.a\
 LINK_FILES=$(filter-out $(NO_LINK),$(DEPS_0))
 idegc.exe:: $(DEPS_0)
 	$(RHIDE_COMPILE_LINK)
-DEPS_1=idedebug.cc ideconst.h rhide.h rhidehis.h idecomma.h ideenums.h\
-	idefunct.h libide.h tdepende.h tfname.h tideedit.h tidefile.h\
-	toptions.h tproject.h librhgdb.h rhutils.h libtvgdb.h tdatawin.h\
-	tdiswin.h tvgdbfun.h twatchli.h libtvuti.h tdirlist.h tenterli.h\
-	tparamli.h tscollec.h tvutilfu.h
+DEPS_1=idedebug.cc idecomma.h ideconst.h ideenums.h idefunct.h libide.h\
+	librhgdb.h libtvgdb.h libtvuti.h rhide.h rhidehis.h rhutils.h\
+	tdatawin.h tdepende.h tdirlist.h tdiswin.h tenterli.h tfname.h\
+	tideedit.h tidefile.h toptions.h tparamli.h tproject.h tscollec.h\
+	tvgdbfun.h tvutilfu.h twatchli.h
 debobj/idedebug.o:: $(DEPS_1)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_2=ideforma.cc rhide.h libide.h tideedit.h tidefile.h librhgdb.h\
-	rhutils.h libtvuti.h
+DEPS_2=ideforma.cc libide.h librhgdb.h libtvuti.h rhide.h rhutils.h\
+	tideedit.h tidefile.h
 debobj/ideforma.o:: $(DEPS_2)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_3=idegcc.cc ideconst.h rhide.h idecomma.h ideenums.h idefunct.h\
-	libide.h tdepende.h tfname.h tideedit.h tidefile.h toptions.h\
-	tprjlist.h tprjwind.h tproject.h librhgdb.h rhutils.h libtvuti.h\
-	msgrec.h tcheckdi.h tdirlist.h tenterli.h tmsgcoll.h tparamli.h\
+DEPS_3=idegcc.cc idecomma.h ideconst.h ideenums.h idefunct.h libide.h\
+	librhgdb.h libtvuti.h msgrec.h rhide.h rhutils.h tcheckdi.h\
+	tdepende.h tdirlist.h tenterli.h tfname.h tideedit.h tidefile.h\
+	tmsgcoll.h toptions.h tparamli.h tprjlist.h tprjwind.h tproject.h\
 	tscollec.h tvutilfu.h twindowl.h
 debobj/idegcc.o:: $(DEPS_3)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_4=idemain.cc ideapp.h ideconst.h rhide.h rhidehis.h idecomma.h\
-	ideenums.h idefunct.h libide.h tdepende.h tfname.h tideedit.h\
-	tidefile.h toptions.h tproject.h librhgdb.h rhutils.h inspect.h\
-	libtvgdb.h tvgdbcom.h tvgdbfun.h tvgdbhis.h libtvuti.h msgrec.h\
-	tcheckdi.h tdirlist.h tenterli.h thintsta.h tmeminfo.h tmsgcoll.h\
-	tscollec.h tvutilco.h tvutilfu.h twindowl.h libtvdem.h
+DEPS_4=idemain.cc ideapp.h idecomma.h ideconst.h ideenums.h idefunct.h\
+	inspect.h libide.h librhgdb.h libtvdem.h libtvgdb.h libtvuti.h\
+	msgrec.h rhide.h rhidehis.h rhutils.h tcheckdi.h tdepende.h\
+	tdirlist.h tenterli.h tfname.h thintsta.h tideedit.h tidefile.h\
+	tmeminfo.h tmsgcoll.h toptions.h tproject.h tscollec.h tvgdbcom.h\
+	tvgdbfun.h tvgdbhis.h tvutilco.h tvutilfu.h twindowl.h
 debobj/idemain.o:: $(DEPS_4)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_5=idemenu.cc ideapp.h ideconst.h rhide.h idecomma.h libide.h rhutils.h\
-	libtvuti.h
+DEPS_5=idemenu.cc ideapp.h idecomma.h ideconst.h libide.h libtvuti.h\
+	rhide.h rhutils.h
 debobj/idemenu.o:: $(DEPS_5)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_6=ideopt.cc ideconst.h rhide.h rhidehis.h idecomma.h ideenums.h\
-	idefunct.h libide.h tdepende.h tflagcol.h tflagent.h tflaglis.h\
-	tfname.h tidefile.h toptions.h tprjlist.h tprjwind.h tproject.h\
-	librhgdb.h rhutils.h libtvuti.h tdirlist.h tenterch.h tenterin.h\
-	tenterra.h tintinpu.h tlbutton.h tparamli.h tscollec.h tvutilco.h\
+DEPS_6=ideopt.cc idecomma.h ideconst.h ideenums.h idefunct.h libide.h\
+	librhgdb.h libtvuti.h rhide.h rhidehis.h rhutils.h tdepende.h\
+	tdirlist.h tenterch.h tenterin.h tenterra.h tflagcol.h tflagent.h\
+	tflaglis.h tfname.h tidefile.h tintinpu.h tlbutton.h toptions.h\
+	tparamli.h tprjlist.h tprjwind.h tproject.h tscollec.h tvutilco.h\
 	tvutilfu.h
 debobj/ideopt.o:: $(DEPS_6)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_7=ideprj.cc ideconst.h rhide.h rhidehis.h idecomma.h ideenums.h\
-	idefunct.h libide.h tdepende.h tfname.h tideedit.h tidefile.h\
-	toptions.h tprjlist.h tprjwind.h tproject.h librhgdb.h rhutils.h\
-	libtvgdb.h tvgdbfun.h libtvuti.h tdirlist.h tenterli.h tparamli.h\
-	tscollec.h tvutilfu.h twindowl.h
+DEPS_7=ideprj.cc idecomma.h ideconst.h ideenums.h idefunct.h libide.h\
+	librhgdb.h libtvgdb.h libtvuti.h rhide.h rhidehis.h rhutils.h\
+	tdepende.h tdirlist.h tenterli.h tfname.h tideedit.h tidefile.h\
+	toptions.h tparamli.h tprjlist.h tprjwind.h tproject.h tscollec.h\
+	tvgdbfun.h tvutilfu.h twindowl.h
 debobj/ideprj.o:: $(DEPS_7)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_8=idestatu.cc ideapp.h ideconst.h rhide.h idecomma.h libide.h\
-	rhutils.h libtvgdb.h tvgdbcom.h libtvuti.h thintsta.h tscollec.h\
+DEPS_8=idestatu.cc ideapp.h idecomma.h ideconst.h libide.h libtvgdb.h\
+	libtvuti.h rhide.h rhutils.h thintsta.h tscollec.h tvgdbcom.h\
 	tvutilco.h tvutilfu.h
 debobj/idestatu.o:: $(DEPS_8)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_9=idesynta.cc rhide.h ideenums.h libide.h tdepende.h tfname.h\
-	tproject.h rhutils.h libtvuti.h tenterin.h tintinpu.h tlbutton.h\
-	tparamli.h
+DEPS_9=idesynta.cc ideenums.h libide.h libtvuti.h rhide.h rhutils.h\
+	tdepende.h tenterin.h tfname.h tintinpu.h tlbutton.h tparamli.h\
+	tproject.h
 debobj/idesynta.o:: $(DEPS_9)
 	$(RHIDE_COMPILE.cc.o)
 DEPS_10=
@@ -506,4 +507,3 @@ clean::
 	$(MAKE) -C tvdemo/ -f libtvdem.mak $(FLAGS_FOR_SUBPROJECTS) clean
 
 all:: idegc.exe
-

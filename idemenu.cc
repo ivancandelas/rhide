@@ -278,7 +278,9 @@ IDE::initMenuBar(TRect r)
 #endif
     + newLine()
     + *new _TMenuItem(__("~W~rite Makefile"), cmWriteMake, kbNoKey,
-                      hcWriteMake);
+                      hcWriteMake)
+    + *new _TMenuItem(__("Write c~o~mpile_commands.json"), cmCompileCommands,
+                      kbNoKey, hcCompileCommands);
 
   TMenuItem & dir_sub =
     *new TSubMenu(_("~D~irectories"), kbNoKey,

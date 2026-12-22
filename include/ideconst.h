@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #ifndef __IDECONST_H__
 #define __IDECONST_H__
 
@@ -127,6 +128,7 @@
   __CM(Inspect,117)\
   __CM(AddDataWindow,118)\
   __CM(ShowStackWindow,119)\
+  __CM(CompileCommands,121)\
   __CM(QUIT,120)
 
 #define __RHIDE_HELP_CODES__\
@@ -322,7 +324,8 @@
   __HC(SelRectPaste,313)\
   __HC(SelRectCut,314)\
   __HC(SelRectDel,315)\
-  __HC(SelRectMove,316)
+  __HC(SelRectMove,316)\
+  __HC(CompileCommands,317)
 
 __RHIDE_COMMAND_CODES__ __RHIDE_HELP_CODES__
 #endif

@@ -247,7 +247,8 @@ activated(False), hasoption(False), type(FLAG_TYPE)
   }
   char flag[1024];
 
-  strcpy(flag, _flag);
+  strncpy(flag, _flag, sizeof(flag) - 1);
+  flag[sizeof(flag) - 1] = 0;
   char *tmp = strchr(flag, '%');
 
   if (tmp)

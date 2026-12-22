@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026: flags of current GCC versions */
 F("-O%d?")
 F("-Os")
 F("-ffloat-store")
@@ -8,8 +9,6 @@ F("-fdefault-inline")
 F("-fno-default-inline")
 F("-fdefer-pop")
 F("-fno-defer-pop")
-F("-fforce-mem")
-F("-fno-force-mem")
 F("-fforce-addr")
 F("-fno-force-addr")
 F("-fomit-frame-pointer")
@@ -56,5 +55,13 @@ F("-fpeephole")
 F("-fno-peephole")
 F("-fbranch-probabilities")
 F("-fno-branch-probabilities")
-
-
+F("-Og")
+F("-Oz")
+F("-Ofast")
+F("-flto")
+F("-march=%s")
+F("-mtune=%s")
+F("-fdata-sections")
+F("-fno-strict-aliasing")
+F("-fstack-protector-strong")
+F("-D_FORTIFY_SOURCE=%d")

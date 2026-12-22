@@ -15,7 +15,7 @@ shows every change. Only `conio.o`, a DJGPP (DOS) object file, was left out.
 ## Building
 
     sudo apt install g++ make git gettext gdb libncurses-dev libgpm-dev \
-                     libpcre3-dev libbz2-dev zlib1g-dev texinfo
+                     libpcre2-dev libbz2-dev zlib1g-dev texinfo
     ./build-linux.sh
     ./build-linux.sh install        # to ~/.local, or give another prefix
 
@@ -44,11 +44,22 @@ Salvador E. Tropea:
   source context). Before, any warning was taken as an error.
 * The Spanish translation is complete for Linux. The twelve translations also work
   when running from `build/`.
+* Project files are text, so they can be edited, compared and merged. Old binary
+  ones are still read. When one is saved, it is first kept as `name.gpr.old`.
+  `gpr2mak -t name.gpr` converts it without opening RHIDE. An original RHIDE can
+  not read the new files.
+* Project / Write compile_commands.json, or `gpr2mak -c name.gpr`, for clangd and
+  other tools.
+* The lists of options have the flags of current GCC versions (`-std=`,
+  sanitizers, `-Wextra`...), and no longer the ones that were removed from it.
+* PCRE 2 is used for regular expressions, new distributions don't have PCRE 1.
 * Correct program exit codes and memory display, screen redraw after running a
   program, terminal colors restored on exit, safe parallel `make`.
 
 Modified files say so at the top, except the project files (`.gpr`) and the
 makefiles generated from them (`.mak`).
+
+Run the tests with `tests/run.sh`. They also need `tmux` and `python3`.
 
 ## UTF-8 files
 

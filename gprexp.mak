@@ -69,8 +69,8 @@ ALL_OBJFILES=nodebobj/gprexp.o nodebobj/commands.o nodebobj/fstrcmp.o\
 	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
 	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
 	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
-	nodebobj/ideuser.o nodebobj/ideutil.o nodebobj/ideversi.o\
-	nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
+	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
 LIBRARIES=rh_comm.a
 SOURCE_NAME=$<
 OUTFILE=$@
@@ -379,8 +379,8 @@ NO_LINK=libide/libide.a librhuti/librhuti.a libtvuti/libtvuti.a
 LINK_FILES=$(filter-out $(NO_LINK),$(DEPS_0))
 gprexp.exe:: $(DEPS_0)
 	$(RHIDE_COMPILE_LINK)
-DEPS_1=gprexp.cc rhide.h ideenums.h libide.h tdepende.h tfname.h toptions.h\
-	tproject.h rhutils.h libtvuti.h
+DEPS_1=gprexp.cc ideenums.h libide.h libtvuti.h rhide.h rhutils.h\
+	tdepende.h tfname.h toptions.h tproject.h
 nodebobj/gprexp.o:: $(DEPS_1)
 	$(RHIDE_COMPILE.cc.o)
 DEPS_2=
@@ -416,4 +416,3 @@ clean::
 	$(MAKE) -f rh_comm.mak $(FLAGS_FOR_SUBPROJECTS) clean
 
 all:: gprexp.exe
-
