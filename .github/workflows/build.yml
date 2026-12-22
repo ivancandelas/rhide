@@ -1,0 +1,24 @@
+name: build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'debian:13']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends g++ make git \
+            ca-certificates gettext gdb libncurses-dev libgpm-dev \
+            libpcre2-dev libbz2-dev zlib1g-dev texinfo tmux python3 procps perl
+      - uses: actions/checkout@v4
+      - run: ./build-linux.sh
+      - run: tests/run.sh
+      - if: failure()
+        run: tail -n 30 build/*.log deps/*/*/*.log || true
