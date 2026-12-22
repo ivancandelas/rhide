@@ -917,6 +917,11 @@ About()
           , gdb_version()
 #endif
           );
+  // The sources use the code page 437, but the screen may use another one
+  char *name = strstr(buffer, "H\224hne");
+
+  if (name && TVCodePage::UniToByte(0xF6) >= 0)
+    name[1] = TVCodePage::UniToByte(0xF6);
   text = new TStaticText(TRect(0, 0, 58, 15), buffer);
   text->options |= ofCentered;
   dialog->insert(text);
