@@ -16,11 +16,11 @@ fail() { # message
   exit 1
 }
 
-start() { # arguments of RHIDE
+start() { # arguments of RHIDE, locale
   $mux kill-server 2> /dev/null
-  $mux new-session -d -x 100 -y 40 "env -u LC_ALL -u LANGUAGE LANG=C.UTF-8 \
-    HOME='$work' TERM=xterm-256color '$bin/idegc.exe' $*; echo EXIT=\$?; sleep 100"
-  see 'Alt.X Quit' > /dev/null
+  $mux new-session -d -x 100 -y 40 "env -u LC_ALL -u LANGUAGE LANG=${2:-C.UTF-8} \
+    HOME='$work' TERM=xterm-256color '$bin/idegc.exe' $1; echo EXIT=\$?; sleep 100"
+  see 'Alt.X ' > /dev/null
   sleep 0.5
 }
 

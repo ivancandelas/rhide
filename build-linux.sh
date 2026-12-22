@@ -120,9 +120,12 @@ run make.log make $jobs
 ln -sf idegc.exe rhide
 # translations, so they also work without installing
 if command -v msgfmt > /dev/null; then
+  # keep the character set of the catalogs, new versions change it to UTF-8
+  keep=
+  msgfmt --help | grep -q -e --no-convert && keep=--no-convert
   for l in ../po/*.po; do
     d=locale/$(basename "$l" .po)/LC_MESSAGES
-    mkdir -p "$d" && msgfmt -o "$d/rhide.mo" "$l" 2> /dev/null ||
+    mkdir -p "$d" && msgfmt $keep -o "$d/rhide.mo" "$l" 2> /dev/null ||
       echo "could not build the translation $l"
   done
 fi

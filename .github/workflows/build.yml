@@ -16,7 +16,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends g++ make git \
             ca-certificates gettext gdb libncurses-dev libgpm-dev \
-            libpcre2-dev libbz2-dev zlib1g-dev texinfo tmux python3 procps perl
+            libpcre2-dev libbz2-dev zlib1g-dev texinfo tmux python3 procps perl locales-all
       - uses: actions/checkout@v4
       - run: ./build-linux.sh
       - run: tests/run.sh

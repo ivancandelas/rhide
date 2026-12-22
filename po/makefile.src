@@ -44,6 +44,8 @@ include $(RHIDESRC)/common.mak
 ifeq ($(msgfmt),)
 msgfmt=msgfmt
 endif
+# keep the character set of the catalogs, new versions change it to UTF-8
+msgfmt_keep:=$(findstring --no-convert,$(shell $(msgfmt) --help 2>/dev/null))
 
 ifeq ($(xgettext),)
 xgettext=xgettext
@@ -90,7 +92,7 @@ $(addsuffix .po,$(LANGUAGES)): $(po_deps)
 	
 %.mo: %.po
 	@echo creating $@
-	@-$(msgfmt) -o $@ $<
+	@-$(msgfmt) $(msgfmt_keep) -o $@ $<
 	@touch $@
 
 languages: $(addsuffix .mo,$(LANGUAGES))
