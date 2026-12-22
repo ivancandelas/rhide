@@ -1,0 +1,8 @@
+/* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
+/* This file is part of RHIDE. */
+#define Uses_TParamList
+#define Uses_TStreamableClass
+#include <libtvuti.h>
+
+s(ParamList)
+
