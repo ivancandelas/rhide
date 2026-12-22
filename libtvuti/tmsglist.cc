@@ -1,9 +1,11 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TEvent
 #define Uses_TKeys
 #define Uses_TProgram
 #define Uses_TDeskTop
+#define Uses_TVCodePage
 
 #define Uses_TMsgListBox
 #define Uses_TMsgCollection
@@ -178,10 +180,15 @@ TMsgListBox::getText(ccIndex item)
 void
 TMsgListBox::getText(char *dest, ccIndex item, short maxLen)
 {
-  const char *tmp = getText(item);
+  // names of files and output of programs in UTF-8
+  char *tmp = string_dup(getText(item));
+  int len = TVCodePage::UTF8ToBytes(tmp, tmp, strlen(tmp));
 
+  if (len >= 0)
+    tmp[len] = 0;
   strncpy(dest, tmp, maxLen);
   dest[maxLen] = 0;
+  string_free(tmp);
 }
 
 void

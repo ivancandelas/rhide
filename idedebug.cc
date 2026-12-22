@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TEventQueue
 #define Uses_TProject
 #define Uses_TProgram
@@ -433,11 +434,11 @@ int dual_display_supported();
 static void
 StartSession()
 {
-  if (!dual_display && UseDualDisplay && dual_display_supported())
+  if (!TDisplay::dual_display && UseDualDisplay && dual_display_supported())
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 1;
+    TDisplay::dual_display = 1;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(Project.screen_mode);
@@ -460,11 +461,11 @@ RemoveSessionTempFiles(void)
 static void
 EndSession(int exit_code)
 {
-  if (dual_display && UseDualDisplay)
+  if (TDisplay::dual_display && UseDualDisplay)
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 0;
+    TDisplay::dual_display = 0;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(Project.screen_mode);
@@ -509,11 +510,11 @@ EndSession(int exit_code)
 static void
 BreakSession()
 {
-  if (dual_display && UseDualDisplay)
+  if (TDisplay::dual_display && UseDualDisplay)
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 0;
+    TDisplay::dual_display = 0;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(Project.screen_mode);

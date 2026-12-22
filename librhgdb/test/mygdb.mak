@@ -20,7 +20,7 @@ vpath %.ii $(vpath_src)
 vpath %.m $(vpath_src)
 vpath %.asm $(vpath_src)
 vpath %.nsm $(vpath_src)
-vpath_header=$(RHIDESRC)/librhgdb/include ../../libgdb
+vpath_header=$(RHIDESRC)/librhgdb/include
 vpath %.h $(vpath_header)
 vpath %.hpp $(vpath_header)
 vpath %.ha $(vpath_header)
@@ -36,8 +36,8 @@ RHIDE_OS_:=$(patsubst CYGWIN%,CYGWIN,$(shell uname))
 endif
 endif
 
-INCLUDE_DIRS=$(RHIDESRC)/librhgdb/include ../../libgdb
-LIB_DIRS=.. ../../libgdb
+INCLUDE_DIRS=$(RHIDESRC)/librhgdb/include
+LIB_DIRS=..
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=-O
 C_WARN_FLAGS=-Wall
@@ -47,24 +47,23 @@ C_P_LANG_FLAGS=
 C_FPC_LANG_FLAGS=
 C_F_LANG_FLAGS=
 C_ADA_LANG_FLAGS=
-LIBS=gdbrh
+LIBS=
 LD_EXTRA_FLAGS=
 C_EXTRA_FLAGS=
 LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\
 	$<)___%,$(LOCAL_OPTIONS))))
 
 OBJFILES=mygdb.o
-ALL_OBJFILES=/usr/local/obj/rhide_root/librhgdb/annotate.o\
-	/usr/local/obj/rhide_root/librhgdb/breakpoi.o\
-	/usr/local/obj/rhide_root/librhgdb/defaults.o\
-	/usr/local/obj/rhide_root/librhgdb/dis.o\
-	/usr/local/obj/rhide_root/librhgdb/frame.o\
-	/usr/local/obj/rhide_root/librhgdb/gdbcontr.o\
-	/usr/local/obj/rhide_root/librhgdb/gdbinter.o\
-	/usr/local/obj/rhide_root/librhgdb/listfunc.o\
-	/usr/local/obj/rhide_root/librhgdb/regs.o\
-	/usr/local/obj/rhide_root/librhgdb/symify.o\
-	/usr/local/obj/rhide_root/librhgdb/watches.o mygdb.o
+ALL_OBJFILES=../breakpoi.o\
+	../defaults.o\
+	../dis.o\
+	../frame.o\
+	../gdbcontr.o\
+	../gdbinter.o\
+	../listfunc.o\
+	../regs.o\
+	../symify.o\
+	../watches.o mygdb.o
 LIBRARIES=../librhgdb.a
 SOURCE_NAME=$<
 OUTFILE=$@

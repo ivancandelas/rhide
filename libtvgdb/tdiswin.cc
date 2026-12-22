@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TListViewer
 #define Uses_TScrollBar
 #define Uses_TStaticText
@@ -28,6 +29,7 @@ struct Register
 {
   char *name;
   int size;
+  int is_float;
   int has_changed;
   union
   {
@@ -121,7 +123,7 @@ TRegisters::editIRegister(int num)
 {
   unsigned long val;
   char buf[256];
-  TRangeValidator *valid;
+  TValidator *valid;
 
   sprintf(buf, "0x%lx", Registers[num].value);
   unsigned long max_val;
@@ -138,10 +140,14 @@ TRegisters::editIRegister(int num)
       max_val = 0xffffffffL;
       break;
     default:
-      max_val = 0xffffffffL;
+      max_val = 0;
       break;
   }
-  valid = new TRangeValidator(0, max_val);
+  // TRangeValidator is limited to 32 bits
+  if (max_val)
+    valid = new TRangeValidator(0, max_val);
+  else
+    valid = new TFilterValidator("0123456789xXabcdefABCDEF");
   if (ValidInputBox(_("Change register value"), _("~V~alue"),
                     buf, 255, valid) == cmOK)
   {
@@ -285,7 +291,8 @@ TRegisters::TRegisters(const TRect & bounds, int ofs):TView(bounds)
   {
     Registers[i].name = string_dup(register_name(i + ofs));
     Registers[i].size = get_register_size(i + ofs);
-    if (Registers[i].size > 4)
+    Registers[i].is_float = is_float_reg(i + ofs);
+    if (Registers[i].is_float)
       Registers[i].dvalue = 0;
     else
       Registers[i].value = 0;
@@ -312,7 +319,7 @@ Register::Format(char *ret, int max_len)
 {
   char buf[100];
 
-  if (size <= 4)
+  if (!is_float)
   {
     char fmt[32];
     int space_width;

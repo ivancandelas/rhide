@@ -1,5 +1,6 @@
 # Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details 
 # This file is part of RHIDE. 
+# Modified in 2026 for the x86_64 Linux port, see README.md
 #
 
 srcdir=$(RHIDESRC)/librhgdb
@@ -7,7 +8,7 @@ VPATH=$(srcdir)
 project=librhgdb
 
 po_files=\
-	annotate.c breakpoi.c defaults.c gdbcontr.c gdbinter.c \
+	breakpoi.c defaults.c gdbcontr.c gdbinter.c \
 	listfunc.c symify.c watches.c watchdog.c frame.c dis.c \
 	regs.c
 
@@ -22,6 +23,5 @@ po_subdirs=
 
 include $(RHIDESRC)/common.mak
 
-librhgdb.a:: ../libgdb/libgdbrh.h
 
 

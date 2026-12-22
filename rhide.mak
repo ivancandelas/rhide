@@ -49,7 +49,7 @@ INCLUDE_DIRS=$(RHIDESRC)/include $(RHIDESRC)/libtvuti/include\
 	$(RHIDESRC)/tvdemo/include $(SETSRC)/include\
 	$(SETSRC)/settvuti/include $(SETSRC)/infview/include\
 	$(SETSRC)/calcu $(SETSRC)/setedit/include
-LIB_DIRS=libide libtvuti tvdemo librhuti libgdb libtvgdb librhgdb $(TVOBJ)\
+LIB_DIRS=libide libtvuti tvdemo librhuti libtvgdb librhgdb $(TVOBJ)\
 	$(SETOBJ) $(PCRE_OBJ)
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=-O2
@@ -60,7 +60,7 @@ C_P_LANG_FLAGS=
 C_FPC_LANG_FLAGS=
 C_F_LANG_FLAGS=
 C_ADA_LANG_FLAGS=
-LIBS=ide tvdem tvgdb tvuti rhuti set rhgdb gdbrh rhtv
+LIBS=ide tvdem tvgdb tvuti rhuti set rhgdb rhtv 
 LD_EXTRA_FLAGS=
 C_EXTRA_FLAGS=-DRHIDE -DINTERNAL_DEBUGGER -DFOR_LIBSET
 LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\

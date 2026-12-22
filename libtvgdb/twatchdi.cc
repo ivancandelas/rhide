@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TEvent
 #define Uses_TInputLine
 #define Uses_TButton
@@ -89,8 +90,8 @@ TDialog(bounds, Title), TWindowInit(TWatchDialog::initFrame)
 void
 TWatchDialog::handleEvent(TEvent & event)
 {
-  char *ret;
-  static char *empty_string = "";
+  const char *ret;
+  static const char *empty_string = "";
 
   TDialog::handleEvent(event);
   switch (event.what)
@@ -106,22 +107,22 @@ TWatchDialog::handleEvent(TEvent & event)
           ret = EvaluateWatch(input_buffer, 0);
           if (!ret)
             ret = _("not available");
-          result->setData(ret);
-          newval->setData(empty_string);
+          result->setData((void *) ret);
+          newval->setData((void *) empty_string);
           input->selectAll(True);
           clearEvent(event);
           break;
         }
         case cmChange:
         {
-          char input_buffer[256], new_buffer[256], *ret;
+          char input_buffer[256], new_buffer[256];
 
           newval->getData(new_buffer);
           input->getData(input_buffer);
           ret = SetValue(input_buffer, new_buffer);
           if (!ret)
             ret = _("could not change");
-          result->setData(ret);
+          result->setData((void *) ret);
           break;
         }
       }

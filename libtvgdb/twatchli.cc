@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_MsgBox
 #define Uses_TCollection
 #define Uses_TEvent
@@ -51,7 +52,7 @@ TWatchListBox::update()
   int i, count = list()->getCount();
   TWatchEntry *e;
   int len = 0, maxlen = 0;
-  char *invalid = _("not available");
+  char *invalid = (char *) _("not available");
   char *expr;
 
   for (i = 0; i < count; i++)

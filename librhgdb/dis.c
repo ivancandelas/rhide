@@ -1,253 +1,110 @@
-/* Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details */
+/* Copyright (C) 1996-2001 Robert Hoehne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
-#include <libgdbrh.h>
+/* Rewritten in 2026 for the machine interface of GDB, see gdbinter.c */
 #include <librhgdb.h>
 #include <rhgdbint.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdarg.h>
+#include <string.h>
 
-static char _sprintf_buf[2048];
-static char sprintf_buf[2048];
-static char *disass_buf = NULL;
-static int disass_size = 0;
-static int disass_len = 0;
-static int mark_functions = 1;
-static int mark_source = 1;
-
-static int
-my_print_address_symbolic(CORE_ADDR addr, int only_exact,
-                          int with_source, char *leading, char *trailing);
-static void my_fprintf(FILE * stream, const char *fmt, ...);
+static char **lines = NULL;
+static int count = 0;
 
 static void
-my_fprintf(FILE * stream, const char *fmt, ...)
+add_line(char *text)
 {
-  va_list va;
-  int len;
-
-  va_start(va, fmt);
-  if (stream && mark_functions)
-    vsprintf(_sprintf_buf, fmt, va);
-  else
-    vsprintf(sprintf_buf, fmt, va);
-  va_end(va);
-  if (stream && mark_functions)
-  {
-    char *tmp, *tmp1 = _sprintf_buf;
-
-    while ((tmp = strstr(tmp1, "0x")) != NULL)
-    {
-      unsigned long addr;
-
-      *tmp = 0;
-      my_fprintf(NULL, "%s", tmp1);
-      *tmp = 0;
-      tmp += 2;
-      sscanf(tmp, "%lx", &addr);
-      while (isxdigit(*tmp))
-        tmp++;
-      if (!my_print_address_symbolic(addr, 1, 0, "", ""))
-      {
-        my_fprintf(NULL, "0x%lx", addr);
-      }
-      tmp1 = tmp;
-    }
-    my_fprintf(NULL, "%s", tmp1);
-    return;
-  }
-  len = strlen(sprintf_buf);
-  while (disass_len + len + 1 > disass_size)
-  {
-    disass_size += 1024;
-    disass_buf = (char *) realloc(disass_buf, disass_size);
-  }
-  strcpy(disass_buf + disass_len, sprintf_buf);
-  disass_len += len;
+  lines = (char **) realloc(lines, (count + 1) * sizeof(char *));
+  lines[count++] = text;
 }
 
-#define max_symbolic_offset UINT_MAX
-
-static int
-my_print_address_symbolic(CORE_ADDR addr, int only_exact,
-                          int with_source, char *leading, char *trailing)
+/* Returns the function if the symbol "<name+offset>" is its start */
+static char *
+function_start(const char *sym, const char *end)
 {
-  struct minimal_symbol *msymbol;
-  struct symbol *symbol;
-  struct symtab *symtab = 0;
-  CORE_ADDR name_location = 0;
-  char *name = "";
-  struct symtab_and_line sal;
+  const char *p = end;
 
-  /*
-     First try to find the address in the symbol table, then
-     in the minsyms.  Take the closest one.  
-   */
-
-  /*
-     This is defective in the sense that it only finds text symbols.  So
-     really this is kind of pointless--we should make sure that the
-     minimal symbols have everything we need (by changing that we could
-     save some memory, but for many debug format--ELF/DWARF or
-     anything/stabs--it would be inconvenient to eliminate those minimal
-     symbols anyway).  
-   */
-  symbol = find_pc_function(addr);
-  if (symbol)
-    name_location = BLOCK_START(SYMBOL_BLOCK_VALUE(symbol));
-
-  if (symbol)
-  {
-    name = SYMBOL_SOURCE_NAME(symbol);
-  }
-
-  msymbol = lookup_minimal_symbol_by_pc(addr);
-  if (msymbol != NULL)
-  {
-    if (SYMBOL_VALUE_ADDRESS(msymbol) > name_location || symbol == NULL)
-    {
-      /*
-         The msymbol is closer to the address than the symbol;
-         use the msymbol instead.  
-       */
-      symbol = 0;
-      symtab = 0;
-      name_location = SYMBOL_VALUE_ADDRESS(msymbol);
-      name = SYMBOL_SOURCE_NAME(msymbol);
-    }
-  }
-  if (symbol == NULL && msymbol == NULL)
-    return 0;
-
-  if (only_exact && addr != name_location)
-    return 0;
-
-  /*
-     If the nearest symbol is too far away, don't print anything symbolic.  
-   */
-
-  /*
-     For when CORE_ADDR is larger than unsigned int, we do math in
-     CORE_ADDR.  But when we detect unsigned wraparound in the
-     CORE_ADDR math, we ignore this test and print the offset,
-     because addr+max_symbolic_offset has wrapped through the end
-     of the address space back to the beginning, giving bogus comparison.  
-   */
-  if (addr > name_location + max_symbolic_offset
-      && name_location + max_symbolic_offset > name_location)
-    return 0;
-
-  my_fprintf(NULL, "%s%s", leading, name);
-  if (addr != name_location)
-    my_fprintf(NULL, "+%u", (unsigned int) (addr - name_location));
-
-  if (with_source)
-  {
-    /*
-       Append source filename and line number if desired.  Give specific
-       line # of this addr, if we have it; else line # of the nearest symbol.  
-     */
-
-    sal = find_pc_line(addr, 0);
-    if (sal.symtab)
-      my_fprintf(NULL, " (at %s:%d)", sal.symtab->filename, sal.line);
-    else if (symtab && symbol && symbol->line)
-      my_fprintf(NULL, " (at %s:%d)", symtab->filename, symbol->line);
-    else if (symtab)
-      my_fprintf(NULL, " (in %s)", symtab->filename);
-  }
-  my_fprintf(NULL, "%s", trailing);
-  return 1;
+  while (p > sym && isdigit((unsigned char) p[-1]))
+    p--;
+  if (p < end && p > sym && p[-1] == '+')
+    return NULL;
+  return strndup(sym, end - sym);
 }
 
-static void
-my_print_address(bfd_vma addr,
-                 struct disassemble_info *info __attribute__ ((unused)))
-{
-  if (!mark_functions || !my_print_address_symbolic(addr, 0, 0, "", ""))
-    my_fprintf(NULL, "0x%lx", addr);
-}
-
-static int
-print_insn(memaddr, stream)
-     CORE_ADDR memaddr;
-     RH_GDB_FILE *stream;
-{
-  disassemble_info info;
-  int retval;
-
-  INIT_DISASSEMBLE_INFO(info, stream, (fprintf_ftype) my_fprintf);
-  info.read_memory_func = dis_asm_read_memory;
-  info.memory_error_func = dis_asm_memory_error;
-  info.print_address_func = my_print_address;
-
-  /*
-     If there's no disassembler, something is very wrong.  
-   */
-  if (tm_print_insn == NULL)
-    abort();
-
-  if (mark_functions)
-    my_print_address_symbolic(memaddr, 1, mark_source, " ", ":\n");
-  my_fprintf(NULL, "%08lx:  ", memaddr);
-
-  retval = (*tm_print_insn) (memaddr, &info);
-  my_fprintf(NULL, "\n");
-  return retval;
-}
-
-static char **disass_lines = NULL;
-static int disass_lines_count = 0;
-static int disass_lines_size = 0;
-
+/* The lines have the form "ADDRESS:  INSTRUCTION", the ones which start
+   with a space are only text */
 const char *const *
 disassemble(unsigned long address, int *line_count,
             int mark_start, int with_source, unsigned long *next_address)
 {
-  int i;
-  char *tmp, *tmp1;
+  char command[100], *text, *s, *next;
+  int wanted = *line_count, found = 0;
 
-  if (!debugger_started)
-  {
-    *line_count = 0;
-    *next_address = 0;
-    return NULL;
-  }
-  disass_len = 0;
-  mark_functions = mark_start;
-  mark_source = with_source;
-  for (i = 0; i < *line_count; i++)
-  {
-    address += print_insn(address, stdout);
-  }
-  *next_address = address;
-  for (i = 0; i < disass_lines_count; i++)
-  {
-    free(disass_lines[i]);
-  }
-  tmp = disass_buf;
+  while (count > 0)
+    free(lines[--count]);
   *line_count = 0;
-  while ((tmp = strchr(tmp, '\n') + 1) != (char *) 1)
-    (*line_count)++;
-  if (*line_count > disass_lines_size)
+  *next_address = 0;
+  if (!debugger_started() || wanted <= 0)
+    return NULL;
+  /* one more, to know where it ends */
+  sprintf(command, "x/%di 0x%lx", wanted + 1, address);
+  Command(command, 0);
+  text = strdup(gdb_output_buffer);
+  for (s = text; s && *s; s = next)
   {
-    disass_lines =
+    unsigned long addr;
+    char *insn, *line, *hex;
 
-      (char **) realloc(disass_lines, *line_count * sizeof(char *));
-    disass_lines_size = *line_count;
+    next = strchr(s, '\n');
+    if (next)
+      *next++ = 0;
+    hex = strstr(s, "0x");
+    insn = strchr(s, '\t');
+    if (!hex || !insn || hex > insn)
+      continue;
+    addr = strtoul(hex, NULL, 16);
+    *next_address = addr;
+    if (found++ == wanted)
+      break;
+    *insn++ = 0;
+    if (mark_start)
+    {
+      char *sym = strchr(s, '<'), *end = strrchr(s, '>');
+      char *func = sym && end ? function_start(sym + 1, end) : NULL;
+
+      if (func)
+      {
+        char *file, *f = NULL;
+        int l = 0;
+
+        if (with_source)
+        {
+          sprintf(command, "0x%lx", addr);
+          symify(command, &f, &file, &l, 0);
+          free(f);
+        }
+        else
+          file = NULL;
+        line = (char *) malloc(strlen(func) + (file ? strlen(file) : 0) + 40);
+        if (file)
+          sprintf(line, " %s (at %s:%d):", func, file, l);
+        else
+          sprintf(line, " %s:", func);
+        free(file);
+        free(func);
+        add_line(line);
+      }
+    }
+    line = (char *) malloc(strlen(insn) + 40);
+    sprintf(line, "%08lx:  %s", addr, insn);
+    for (s = line; *s; s++)
+      if (*s == '\t')
+        *s = ' ';
+    add_line(line);
   }
-  tmp = disass_buf;
-  i = 0;
-  while (i < *line_count)
-  {
-    tmp1 = strchr(tmp, '\n');
-    *tmp1 = 0;
-    disass_lines[i] = strdup(tmp);
-    *tmp1 = '\n';
-    tmp = tmp1 + 1;
-    i++;
-  }
-  disass_lines_count = *line_count;
-  return (const char *const *) disass_lines;
+  free(text);
+  if (found <= wanted && found > 0)
+    (*next_address)++;          /* the end of the readable memory */
+  *line_count = count;
+  return (const char *const *) lines;
 }
-

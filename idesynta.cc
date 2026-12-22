@@ -472,13 +472,11 @@ find_substring_node(const char *word, int &cancel)
 extern "C" double fstrcmp(const char *, const char *);
 
 #ifndef __DJGPP__
-#ifndef INTERNAL_DEBUGGER       // because it is in libgdb
 extern "C" void *
 xrealloc(void *ptr, int new_size)
 {
   return realloc(ptr, new_size);
 }
-#endif
 #endif
 
 

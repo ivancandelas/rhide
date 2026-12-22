@@ -1,55 +1,22 @@
 /* Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
-#include <libgdbrh.h>
+/* Modified in 2026 for the machine interface of GDB, see gdbinter.c */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <librhgdb.h>
 #include <rhgdbint.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define TBREAK win31?"thbreak":"tbreak"
-
-/* Whether this is the async version or not.  The async version is
-   invoked on the command line with the -nw --async options.  In this
-   version, the usual command_loop is substituted by and event loop which
-   processes UI events asynchronously. */
-int event_loop_p = 0;
 
 static
 int _debugger_started = 0;
 int debugger_started()
 {
   return _debugger_started;
-}
-
-#if !defined(GDB_VERSION)
-#define GDB_VERSION 50
-#endif
-
-#if GDB_VERSION == 50
-#define PID_TYPE int
-#define NULL_PID 0
-#else
-#define PID_TYPE ptid_t
-#define NULL_PID null_ptid
-#define inferior_pid inferior_ptid
-
-char *interpreter_p = 0;
-
-#endif
-
-extern PID_TYPE inferior_pid;
-
-int _inferior_pid()
-{
-  return PIDGET(inferior_pid);
-}
-
-void clear_inferior()
-{
-  inferior_pid = NULL_PID;
 }
 
 void init_started()
@@ -74,31 +41,28 @@ int call_reset = 0;
 
 int force_disassembler_window = 0;
 
-static char *start_directory = 0;
+extern void registers_changed();
 
 static void (*PostCommandHook) (void) = 0;
 
 void
-Command(char *x, int call_hook)
+Command(const char *x, int call_hook)
 {
   in_command++;
   reset_gdb_output();
   reset_gdb_error();
   if (verbose_gdb_commands)
   {
-    DEBUG_("executing command: %s\n", x);
-    get_gdb_output_buffer();
-    _UpdateGDBOutWin(gdb_output_buffer);
-    reset_gdb_output();
+    char *copy = (char *) malloc(strlen(x) + 30);
+
+    sprintf(copy, "executing command: %s\n", x);
+    _UpdateGDBOutWin(copy);
+    free(copy);
   }
-/* fprintf(stderr,"command: %s\n",x); */
+  /* what is not a question can change the registers */
+  if (strncmp(x, "x/", 2) != 0 && strncmp(x, "info ", 5) != 0)
+    registers_changed();
   handle_gdb_command(x);
-#if 0
-  DEBUG_("inferior_pid: %d target_has_execution: %d in_command: %d\n",
-         inferior_pid, target_has_execution, in_command);
-#endif
-  get_gdb_output_buffer();
-  get_gdb_error_buffer();
   _UpdateGDBOutWin(gdb_error_buffer);
   _UpdateGDBOutWin(gdb_output_buffer);
   init_started();
@@ -123,43 +87,15 @@ static void
 set_source_directories(char **SrcDirs, int count)
 {
   int i;
-  char command[1000];
 
-#if 1
-  if (!SrcDirs || count == 0)
+  Command("directory", 0);
+  for (i = 0; SrcDirs && i < count; i++)
   {
-    extern char *source_path;
+    char *command = (char *) malloc(strlen(SrcDirs[i]) + 20);
 
-    /*
-       This is a little hack to disable GDB for finding the files 
-     */
-    if (source_path)
-      free(source_path);
-    source_path = strdup("");
-    return;
-  }
-#else /*
-         Why should this be better ? 
-       */
-  extern char *source_path;
-
-  if (source_path)
-    free(source_path);
-  source_path = strdup("");
-  Command("directory $cwd", 0);
-  Command("directory $cdir", 0);
-  if (start_directory)
-  {
-    strcpy(command, "directory ");
-    strcat(command, start_directory);
+    sprintf(command, "directory %s", SrcDirs[i]);
     Command(command, 0);
-  }
-#endif
-  for (i = 0; i < count; i++)
-  {
-    strcpy(command, "directory ");
-    strcat(command, SrcDirs[i]);
-    Command(command, 0);
+    free(command);
   }
 }
 
@@ -167,7 +103,7 @@ char *_progname = NULL;
 static time_t _progtime = 0;
 
 static void
-cmdcat(char **command, char *str, int *maxlen)
+cmdcat(char **command, const char *str, int *maxlen)
 {
   int len = strlen(*command) + strlen(str);
 
@@ -194,6 +130,12 @@ INIT()
   struct stat st;
 
   _InitGDBOutWin();
+  if (!start_gdb())
+  {
+    _UserWarning(WARN_NO_GDB);
+    init_count = 0;
+    return 0;
+  }
   command = malloc(cmdlen);
   if (!command)
     abort();
@@ -209,20 +151,12 @@ INIT()
   }
 
   /*
-     We should not crash if gdb command like 'x' gets exception.
-     This also could be usefull to make gdb command 'call'
-     accessible in rhide
-   */
-  Command("set unwindonsignal on", 0);
-  /*
      Change gdb's internal current_directory. This is absolutely
      needed in the case the app has changed the directory
    */
   strcpy(command, "cd ");
-  getcwd(command + 3, 512 - 3);
-  start_directory = strdup(command + 3);
-  Command(command, 0);
-  init_gdb(_GetProgName());
+  if (getcwd(command + 3, 512 - 3))
+    Command(command, 0);
   init_count++;
   progname = _GetProgName();
   if (!progname)
@@ -239,13 +173,16 @@ INIT()
     free(command);
     return 0;
   }
-  if (!_progname || _progtime != st.st_atime
+  if (!_progname || _progtime != st.st_mtime
       || strcmp(progname, _progname) != 0)
   {
-    strcpy(command, "file ");
-    strcat(command, _GetProgName());
+    *command = 0;
+    cmdcat(&command, "file \"", &cmdlen);
+    cmdcat(&command, progname, &cmdlen);
+    cmdcat(&command, "\"", &cmdlen);
     Command(command, 0);
-    if (!have_partial_symbols() && !have_full_symbols())
+    if (strstr(gdb_output_buffer, "No debugging symbols found")
+        || strstr(gdb_error_buffer, "not in executable format"))
     {
       _UserWarning(WARN_NOSYMBOLS);
       init_count = 0;
@@ -253,14 +190,11 @@ INIT()
       free(command);
       return 0;
     }
-    _progtime = st.st_atime;
-    _progname = progname;
+    _progtime = st.st_mtime;
+    _progname = strdup(progname);
   }
   srcdirs = _GetSourceDirectories(&srccount);
   set_source_directories(srcdirs, srccount);
-#if 0
-  select_source_line = _select_source_line;
-#endif
   argv = _GetProgramArguments(&argc);
   *command = 0;
   if (argv && argc > 0)
@@ -323,7 +257,7 @@ GoToAddress(unsigned long address)
 void
 GoToLine(char *fname, int line)
 {
-  char command[256], *run;
+  char command[1024], *run;
   int no_found = 0;
 
   if (!_DoMake())
@@ -340,15 +274,22 @@ GoToLine(char *fname, int line)
   {
     run = "continue";
   }
-  sprintf(command, "%s %s:%d", TBREAK, Bname(fname), line);
+  snprintf(command, sizeof(command), "%s %s:%d", TBREAK, Bname(fname), line);
   Command(command, 0);
-  if (invalid_line || (no_found = strncmp(gdb_output_buffer, "No ", 3)) == 0)
+  if (invalid_line || (no_found = breakpoint_created) == 0)
   {
+    if (no_found != 0)
+    {
+      sprintf(command, "delete %d", last_breakpoint_number);
+      Command(command, 0);
+    }
+    ShowDebuggerScreen();
     _UserWarning(WARN_NOCODE);
-    if (no_found == 0)
-      return;
-    sprintf(command, "delete %d", last_breakpoint_number);
-    Command(command, 0);
+    if (!debugger_started())
+    {
+      DeleteBreakPoints();
+      __BreakSession();
+    }
   }
   else
   {
@@ -438,16 +379,14 @@ Trace_i()
 void
 reset_debugger()
 {
+  /* it can be used while another command waits for an answer */
   call_reset = 0;
-  reset_command = 1;
+  reset_command++;
   DeleteBreakPoints();
   __BreakSession();
   COMMAND("kill");
   clear_started();
-  reset_command = 0;
-#ifdef DJGPP
-  clear_inferior();
-#endif
+  reset_command--;
 }
 
 void
@@ -458,7 +397,8 @@ ResetDebugger()
   if (debugger_started() || _inferior_pid())
 #endif
     reset_debugger();
-  DeleteBreakPoints();
+  else
+    DeleteBreakPoints();
 }
 
 void

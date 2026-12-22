@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 /* DataWindow v0.10 */
 /* Copyright (C) 1998 Laszlo Molnar */
 /* This program is free software, see COPYING for details */
@@ -54,7 +55,8 @@
 #define NONACCESS  0x1
 #define EDITED     0x2
 
-#define ADDRCHARS  10           // "12345678: "
+#define ADDRCHARS  14           // "123456789ABC: "
+#define ADDRMASK   0xFFFFFFFFFFFFUL
 
 // a little indicator: show endian mode, radix etc.
 class TDIndicator:public TIndicator
@@ -131,7 +133,7 @@ isvalid_address(const char *taddr, unsigned long *addr)
   reset_command--;
 
   if (gdb_output_buffer[0] == '0'
-      && (p1 = strchr(gdb_output_buffer, ':')) != NULL
+      && (p1 = strrchr(gdb_output_buffer, ':')) != NULL
       && strlen(p1) < ADDRCHARS)
   {
     sscanf(gdb_output_buffer, "%lx", addr);
@@ -141,9 +143,6 @@ isvalid_address(const char *taddr, unsigned long *addr)
 }
 
 //\\//\\//\\//\\//\\//\\ Memory handling
-
-extern "C" int target_read_memory(unsigned long, char *, int);
-extern "C" int target_write_memory(unsigned long, char *, int);
 
 // the following functions should not be in this file
 static void
@@ -249,7 +248,7 @@ radix(rxHex), autofollow(False), address_changed(False), base_address(0)
   setCursor(ADDRCHARS, 0);
   showCursor();
   vs = aVScrollBar;
-  mem_min = 0xFFFFFFFF;
+  mem_min = ~0UL;
   mem_max = 0;
 }
 
@@ -295,8 +294,14 @@ TDataViewer::UpdateScroll()
   mmax = mem_start + bytesperline * (size.y - 1);
   if (mmax > mem_max)
     mem_max = mmax;
-  vs->setParams(mem_start, mem_min, mem_max, (size.y - 1) * bytesperline,
-                bytesperline);
+  // the scroll bar has only int values: use the offset from mem_min
+  if (mem_max - mem_min > 0x40000000UL)
+  {
+    mem_min = mem_start;
+    mem_max = mmax;
+  }
+  vs->setParams(mem_start - mem_min, 0, mem_max - mem_min,
+                (size.y - 1) * bytesperline, bytesperline);
 #if 0
   char b[200];
 
@@ -425,14 +430,16 @@ TDataViewer::draw()
   unsigned bpl = bytesperline;
 
   int ic, jc;
-  char buf[ADDRCHARS + bpl * 4 + 1], cols[ADDRCHARS + bpl * 4 + 1];	// should be enough
+  const unsigned bufsize = ADDRCHARS + bpl * 5 + size.x + 32;
+  char buf[bufsize], cols[bufsize];	// should be enough
 
   for (ic = 0; ic < size.y; ic++)
   {
     uchar color;
 
     memset(cols, 0, size.x);
-    sprintf(buf, "%08lX: ", ic * bpl + mem_start - base_address);
+    sprintf(buf, "%012lX: ",
+            (ic * bpl + mem_start - base_address) & ADDRMASK);
     getLine(buf + ADDRCHARS, cols, ic);
 
     color = normal_color;
@@ -909,9 +916,9 @@ TDataViewer::handleEvent(TEvent & event)
   {
     if (event.message.command == cmScrollBarChanged)
     {
-      if (vs == event.message.infoPtr && (unsigned) vs->value != mem_start)
+      if (vs == event.message.infoPtr && mem_min + vs->value != mem_start)
       {
-        update(vs->value);
+        update(mem_min + vs->value);
         clearEvent(event);
       }
     }
@@ -1032,8 +1039,7 @@ TDataWindow::createNew(const char *naddr)
 TDataWindow *
 TDataWindow::stackWindow()
 {
-  // FIXME: this is i386 specific
-  TDataWindow *dw = createNew("$esp");
+  TDataWindow *dw = createNew("$sp");
 
   if (dw)
   {

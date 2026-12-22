@@ -20,9 +20,9 @@ vpath %.ii $(vpath_src)
 vpath %.m $(vpath_src)
 vpath %.asm $(vpath_src)
 vpath %.nsm $(vpath_src)
-vpath_header=../libgdb $(RHIDESRC)/libtvgdb/include\
-	$(RHIDESRC)/librhgdb/include $(RHIDESRC)/libtvuti/include\
-	$(RHIDESRC)/librhuti $(TV_INC) $(SETSRC)/settvuti/include
+vpath_header=$(RHIDESRC)/libtvgdb/include $(RHIDESRC)/librhgdb/include\
+	$(RHIDESRC)/libtvuti/include $(RHIDESRC)/librhuti $(TV_INC)\
+	$(SETSRC)/settvuti/include
 vpath %.h $(vpath_header)
 vpath %.hpp $(vpath_header)
 vpath %.ha $(vpath_header)
@@ -38,9 +38,9 @@ RHIDE_OS_:=$(patsubst CYGWIN%,CYGWIN,$(shell uname))
 endif
 endif
 
-INCLUDE_DIRS=../libgdb $(RHIDESRC)/libtvgdb/include\
-	$(RHIDESRC)/librhgdb/include $(RHIDESRC)/libtvuti/include\
-	$(RHIDESRC)/librhuti $(TV_INC) $(SETSRC)/settvuti/include
+INCLUDE_DIRS=$(RHIDESRC)/libtvgdb/include $(RHIDESRC)/librhgdb/include\
+	$(RHIDESRC)/libtvuti/include $(RHIDESRC)/librhuti $(TV_INC)\
+	$(SETSRC)/settvuti/include
 LIB_DIRS=
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=-O2

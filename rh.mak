@@ -13,7 +13,7 @@ endif
 endif
 
 INCLUDE_DIRS=
-LIB_DIRS=libgdb
+LIB_DIRS=
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=
 C_WARN_FLAGS=

@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_MsgBox
 #define Uses_tvutilFunctions
 #include <libtvuti.h>
@@ -15,7 +16,7 @@
 static char buffer[1000];
 
 static char *
-IdentifyBreakPoint(struct BreakPoint *bp, char *msg)
+IdentifyBreakPoint(struct BreakPoint *bp, const char *msg)
 {
   if (BREAK_FUNCTION(bp))
   {
@@ -31,17 +32,16 @@ IdentifyBreakPoint(struct BreakPoint *bp, char *msg)
 }
 
 static char *
-merge_message(char *msg1, char *msg2)
+merge_message(const char *msg1, const char *msg2)
 {
-  strcpy(buffer, msg1);
-  strcat(buffer, msg2);
+  snprintf(buffer, sizeof(buffer), "%s%s", msg1, msg2);
   return buffer;
 }
 
 void
 UserWarning(int number, ...)
 {
-  char *msg = NULL;
+  const char *msg = NULL;
   va_list arg;
   struct BreakPoint *bp;
 
@@ -57,6 +57,13 @@ UserWarning(int number, ...)
       msg = merge_message(_("Program has received signal: "), sig);
       break;
     }
+    case WARN_NO_GDB:
+      msg = _("The debugger needs the program gdb, but it could not be "
+              "started. Please install it.");
+      break;
+    case WARN_GDB_MESSAGE:
+      msg = va_arg(arg, char *);
+      break;
     case WARN_NOCODE:          // probably optimized out
       msg = _("For this line is no code generated");
       break;

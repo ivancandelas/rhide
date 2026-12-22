@@ -1,0 +1,154 @@
+diff --git a/setedit/include/ced_clas.h b/setedit/include/ced_clas.h
+index 800cf01..1aeeee4 100644
+--- a/setedit/include/ced_clas.h
++++ b/setedit/include/ced_clas.h
+@@ -316,6 +316,7 @@ public:
+     static void    ColMarkers2Str(uint32 *markers, char *str, unsigned maxLen);
+     static uint32 *Str2ColMarkers(char *str);
+ 
++    Boolean RawEncoding;             // The file isn't UTF-8, don't convert it
+     Boolean NoNativeEOL;             // True if we are in DOS an the file was UNIX
+     int IsaCompressedFile;           // !=0 if we loaded a .gz or .bz2 file and hence we must
+                                      // save a compressed file.
+diff --git a/setedit/mainsrc/ceditor.cc b/setedit/mainsrc/ceditor.cc
+index 50557d5..7935144 100644
+--- a/setedit/mainsrc/ceditor.cc
++++ b/setedit/mainsrc/ceditor.cc
+@@ -115,6 +115,42 @@ static unsigned LineMeassureClipper(char *s, char *end, uint32 &Attr, uint32 *ex
+ static unsigned LineMeassureGeneric(char *s, char *end, uint32 &Attr, uint32 *extra=0);
+ static void readBlock(TCEditor *editor);
+ static void writeBlock(TCEditor *editor);
++
++// UTF-8 files. Added in 2026 for the RHIDE x86_64 port.
++// Only if the terminal uses UTF-8, otherwise the bytes aren't converted.
++static int UseUTF8()
++{
++ static int cached=-1;
++ if (cached<0)
++   {
++    const char *l=getenv("LC_ALL");
++    if (!l || !*l) l=getenv("LC_CTYPE");
++    if (!l || !*l) l=getenv("LANG");
++    l=l ? strchr(l,'.') : 0;
++    cached=l && (strncasecmp(l,".UTF-8",6)==0 || strncasecmp(l,".UTF8",5)==0);
++   }
++ return cached;
++}
++
++// Returns a new buffer, or 0 if the text must not be converted
++static char *TextToUTF8(const char *text, unsigned &len, Boolean raw)
++{
++ if (raw || !UseUTF8())
++    return 0;
++ char *res=(char *)malloc(len*4+1);
++ if (res)
++    len=TVCodePage::BytesToUTF8(res,text,len);
++ return res;
++}
++
++static size_t WriteText(TGZFileWrite *f, char *text, unsigned len, Boolean raw)
++{
++ char *s=TextToUTF8(text,len,raw);
++ size_t ret=f->write(s ? s : text,len);
++ free(s);
++ return ret;
++}
++
+ static uint32 MakeItGranular( uint32 value );
+ 
+ #define DecWithWrap(a,b) if (a) a--; else a=b-1
+@@ -235,6 +271,7 @@ TCEditor::TCEditor( const TRect& bounds,
+     canUndo(True),
+     selecting(False),
+     overwrite(False),
++    RawEncoding(False),
+     NoNativeEOL(False),
+     IsaCompressedFile(gzNoCompressed),
+     lockCount(0),
+@@ -556,10 +593,13 @@ Boolean TCEditor::clipFileCopy()
+        FILE *f=fopen(name,"wb");
+        if (f)
+          {
+-          if (fwrite(buffer+selStart,selEnd-selStart,1,f)!=1)
++          unsigned len=selEnd-selStart;
++          char *conv=TextToUTF8(buffer+selStart,len,RawEncoding);
++          if (fwrite(conv ? conv : buffer+selStart,len,1,f)!=1)
+              editorDialog(edWriteError,name,NULL);
+           else
+              res=True;
++          free(conv);
+           fclose(f);
+          }
+        else
+@@ -597,6 +637,12 @@ void TCEditor::clipFilePaste()
+             {
+              if (!PersistentBlocks && hasSelection())
+                 deleteSelect();
++             if (UseUTF8() && !RawEncoding)
++               {
++                int len=TVCodePage::UTF8ToBytes(p,p,fsize);
++                if (len>=0)
++                   fsize=len;
++               }
+              insertBuffer(p,0,fsize,canUndo,PersistentBlocks,False);
+              delete[] p;
+             }
+@@ -13435,7 +13481,10 @@ static void writeBlock(TCEditor *editor)
+     if (f)
+       {
+        flushLine2(editor);
+-       fwrite(editor->buffer+editor->selStart,1,editor->selEnd-editor->selStart,f);
++       unsigned len=editor->selEnd-editor->selStart;
++       char *conv=TextToUTF8(editor->buffer+editor->selStart,len,editor->RawEncoding);
++       fwrite(conv ? conv : editor->buffer+editor->selStart,1,len,f);
++       free(conv);
+        error=ferror(f);
+        fclose(f);
+       }
+@@ -13562,6 +13611,7 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+  DiskTime=0;
+  lastTimeCheck=0;
+  NoNativeEOL=False;
++ RawEncoding=False;
+  // This structure differentiate the file
+  FillEditorId(&EditorId);
+ 
+@@ -13722,6 +13772,20 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+     RemoveTemporal();
+     return False;
+    }
++ if (UseUTF8())
++   {
++    int len=TVCodePage::UTF8ToBytes(buffer,buffer,realRead);
++    if (len>=0)
++       realRead=len;
++    else
++      {
++       RawEncoding=True;
++       if (len==-2)
++          messageBox(__("This file has too many different Unicode symbols, "
++                        "or control characters. They are shown as bytes, but "
++                        "they will be saved without changes."),mfWarning | mfOKButton);
++      }
++   }
+  if (setSHL)
+     SHLSelect(*this,buffer,realRead);
+  isValid=True;
+@@ -13974,7 +14038,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+     flushLine();
+ 
+     if (!ConvertEOL)
+-       f->write(buffer,bufLen);
++       WriteText(f,buffer,bufLen,RawEncoding);
+     else
+       {
+        unsigned y;
+@@ -14024,7 +14088,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+               l++;
+              }
+            #endif
+-           f->write(s,l);
++           WriteText(f,s,l,RawEncoding);
+           }
+        s-=4; // Back to the allocated pointer
+        free(s);

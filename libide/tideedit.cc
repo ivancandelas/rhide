@@ -1,5 +1,7 @@
 /* Copyright (C) 1996-2003 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
+#define Uses_TVCodePage
 #define Uses_TIDEEditWindow
 #define Uses_TIDEFileEditor
 #define Uses_TScrollBar
@@ -56,6 +58,11 @@ TIDEEditWindow::getTitle(short maxval)
   if (editor->modified)
     string_cat(wtitle, "*");
   string_cat(wtitle, TCEditWindow::getTitle(maxval));
+  // the names of files are in UTF-8
+  int len = TVCodePage::UTF8ToBytes(wtitle, wtitle, strlen(wtitle));
+
+  if (len >= 0)
+    wtitle[len] = 0;
   return wtitle;
 }
 

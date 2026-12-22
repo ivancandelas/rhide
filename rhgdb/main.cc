@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -105,7 +106,6 @@ RunProgram(const char *cmd,
 
 
 void SaveScreen();
-void RestoreScreen();
 
 extern char build_date[];
 extern char build_time[];
@@ -365,7 +365,6 @@ About()
   TDialog *dialog;
   TStaticText *text;
   char buffer[1000];
-  extern char *version;         // gdb version
 
   dialog = new TDialog(TRect(0, 0, 60, 17), _("About RHGDB"));
   dialog->options |= ofCentered;
@@ -381,7 +380,7 @@ About()
           build_date,
           _("RHGDB is a source level debugger"),
           _("with Turbo Vision interface"),
-          _("based on GDB "), version,
+          _("based on GDB "), gdb_version(),
           _("Copyright (C) by Robert H”hne"),
           1996,2001);
   text = new TStaticText(TRect(0, 0, 50, 9), buffer);
@@ -589,11 +588,7 @@ RHGDBApp::handleEvent(TEvent & event)
         case cmUserScreen:
         {
           TMouse::suspend();
-#if 0
           TScreen::suspend();
-#else
-          RestoreScreen();
-#endif
           do
           {
             clearEvent(event);
@@ -610,9 +605,7 @@ RHGDBApp::handleEvent(TEvent & event)
 #endif
           }
           while (event.what == evNothing);
-#if 0
           TScreen::resume();
-#endif
           TMouse::resume();
           repaint();
           clearEvent(event);
@@ -790,12 +783,12 @@ parse_commandline(int argc, char *argv[])
           use_dual_display = 1;
           break;
         case 'M':
-          extern int use_mouse_handler;
-
-          use_mouse_handler = 0;
+          // it was the mouse handler of DOS
           break;
         case 'K':
+#ifdef __DJGPP__
           TGKey::useBIOS = 1;
+#endif
           break;
         case 'G':
 //          extern int screen_saving;
@@ -892,7 +885,7 @@ init_rhgdb(int __crt0_argc, char **__crt0_argv)
   if (!locale_dir)
   {
     // get the system default localedir
-    char *_locale_dir = BINDTEXTDOMAIN("rhide", NULL);
+    const char *_locale_dir = BINDTEXTDOMAIN("rhide", NULL);
     if (_locale_dir)
       locale_dir = string_dup(_locale_dir);
     else
@@ -1241,11 +1234,11 @@ static void
 StartSession()
 {
   old_mode = TScreen::getCrtMode();
-  if (!dual_display && use_dual_display && dual_display_supported())
+  if (!TDisplay::dual_display && use_dual_display && dual_display_supported())
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 1;
+    TDisplay::dual_display = 1;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(old_mode);
@@ -1257,11 +1250,11 @@ StartSession()
 static void
 EndSession(int exit_code)
 {
-  if (dual_display && use_dual_display)
+  if (TDisplay::dual_display && use_dual_display)
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 0;
+    TDisplay::dual_display = 0;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(old_mode);
@@ -1276,11 +1269,11 @@ EndSession(int exit_code)
 static void
 BreakSession()
 {
-  if (dual_display && use_dual_display)
+  if (TDisplay::dual_display && use_dual_display)
   {
     TMouse::suspend();
     TScreen::suspend();
-    dual_display = 0;
+    TDisplay::dual_display = 0;
     TScreen::resume();
     TMouse::resume();
     TProgram::application->setScreenMode(old_mode);
@@ -1579,7 +1572,7 @@ SaveOptions()
   if (TProgram::deskTop->execView(dialog) != cmCancel)
   {
     strcpy(fname, dialog->directory);
-    strcat(fname, dialog->fileName->data);
+    strcat(fname, (const char *) dialog->fileName->getData());
     SaveOptions(fname);
   }
   destroy(dialog);
@@ -1597,7 +1590,7 @@ LoadOptions()
   if (TProgram::deskTop->execView(dialog) != cmCancel)
   {
     strcpy(fname, dialog->directory);
-    strcat(fname, dialog->fileName->data);
+    strcat(fname, (const char *) dialog->fileName->getData());
     ReadOptions(fname);
   }
   destroy(dialog);
@@ -1614,7 +1607,7 @@ FileOpen()
   if (TProgram::deskTop->execView(dialog) != cmCancel)
   {
     strcpy(fname, dialog->directory);
-    strcat(fname, dialog->fileName->data);
+    strcat(fname, (const char *) dialog->fileName->getData());
     OpenViewer(fname, 1, False);
   }
   destroy(dialog);
@@ -1672,7 +1665,7 @@ RunExternalProgram(const char *, int, int)
 }
 
 void
-RunExternalProgram(char *, unsigned int, char *)
+RunExternalProgram(char *, unsigned int, const char *)
 {
 }
 

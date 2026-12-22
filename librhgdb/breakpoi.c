@@ -1,6 +1,6 @@
 /* Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
-#include <libgdbrh.h>
+/* Modified in 2026 for the machine interface of GDB, see gdbinter.c */
 #include <librhgdb.h>
 #include <rhgdbint.h>
 #include <stdlib.h>
@@ -164,9 +164,9 @@ SetLineBreakPoint(struct BreakPoint *bp)
     _UserWarning(WARN_NO_BREAK_AVAILABLE, bp);
     return 0;
   }
-  sprintf(command, "%s %s:%d", BREAK, Bname(bp->filename), bp->line_number);
+  snprintf(command, sizeof(command), "%s %s:%d", BREAK, Bname(bp->filename), bp->line_number);
   Command(command, 0);
-  if (invalid_line || (no_found = strncmp(gdb_output_buffer, "No ", 3)) == 0)
+  if (invalid_line || (no_found = breakpoint_created) == 0)
   {
     bp->number = -1;
     _UserWarning(WARN_INVALID_BREAK, bp);
@@ -202,7 +202,7 @@ SetFunctionBreakPoint(struct BreakPoint *bp)
   }
   strcat(command, bp->function);
   Command(command, 0);
-  if (invalid_line || (no_found = strncmp(gdb_output_buffer, "No ", 3)) == 0)
+  if (invalid_line || (no_found = breakpoint_created) == 0)
   {
     bp->number = -1;
     _UserWarning(WARN_INVALID_BREAK, bp);
@@ -231,7 +231,7 @@ SetFunctionBreakPoint(struct BreakPoint *bp)
 static int
 SetCondition(struct BreakPoint *bp)
 {
-  sprintf(command, "condition %d %s", bp->number, bp->condition);
+  snprintf(command, sizeof(command), "condition %d %s", bp->number, bp->condition);
   Command(command, 0);
   return 1;
 }
@@ -302,10 +302,24 @@ DeleteBreakPoints()
   hw_break_point_count = 0;
   for (i = 0; i < BreakCount; i++)
   {
-    sprintf(command, "delete %d", BreakPoints[i].number);
-    Command(command, 0);
+    if (BreakPoints[i].number > 0)
+    {
+      sprintf(command, "delete %d", BreakPoints[i].number);
+      Command(command, 0);
+    }
     BreakPoints[i].number = -1;
   }
+}
+
+/* The addresses are only known after the program was loaded */
+void
+UpdateBreakAddress(int number, unsigned long address)
+{
+  int i;
+
+  for (i = 0; i < BreakCount; i++)
+    if (BreakPoints[i].number == number)
+      BreakPoints[i].address = address;
 }
 
 int
@@ -333,7 +347,7 @@ IsBreakPointLine(char *fname, int line)
 
   for (i = 0, bp = BreakPoints; i < BreakCount; i++, bp++)
   {
-    if (bp->line_number == line &&
+    if (bp->line_number == line && bp->filename &&
         (strcmp(Bname(bp->filename), fname) == 0 ||
          strcmp(bp->filename, fname) == 0))
       return i;
@@ -357,6 +371,8 @@ void
 EditBreakPoint(struct BreakPoint *bp, int index)
 {
   if (index > BreakCount)
+    return;
+  if (index < -1)
     return;
   if (bp->count > 0)
     bp->type |= B_COUNT;
@@ -385,13 +401,13 @@ EditBreakPoint(struct BreakPoint *bp, int index)
     AddBreakPoint(bp);
     return;
   }
-  BreakPoints[index] = *bp;
   if (bp->number > 0)
   {
     sprintf(command, "delete %d", bp->number);
     Command(command, 0);
     bp->number = -1;
   }
+  BreakPoints[index] = *bp;
   if (init_count > 0)
     SetBreakPoint(index);
 }

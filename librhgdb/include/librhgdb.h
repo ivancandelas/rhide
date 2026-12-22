@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #ifndef __LIBRHGDB__H_
 #define __LIBRHGDB__H_
 
@@ -50,6 +51,16 @@
   Message, that the program got a signal which has killed it.
 */
 #define WARN_SIGNALED 8
+
+/*
+  Warn, when the program gdb is not installed or cannot be used
+*/
+#define WARN_NO_GDB 9
+
+/*
+  A message (char *) from GDB, for instance why a program does not start
+*/
+#define WARN_GDB_MESSAGE 10
 
 #ifdef __cplusplus
 extern "C"

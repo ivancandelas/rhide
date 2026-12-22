@@ -104,12 +104,14 @@ if [ ! -f config.env ]; then
 fi
 # the makefiles do not know that the programs depend on these libraries
 for l in "$tv/makes/librhtv.a" "$set/makes/libset.a"; do
-  [ "$l" -nt ide.exe ] && rm -f ./*.exe
+  [ "$l" -nt idegc.exe ] && rm -f ./*.exe rhgdb/*.exe
 done
 say "building RHIDE"
 run make.log make $jobs
-ln -sf ide.exe rhide
+ln -sf idegc.exe rhide
 echo "Done: $PWD/rhide"
+command -v gdb > /dev/null ||
+  echo "gdb not found: RHIDE works, but without it you can not debug"
 
 if [ "$1" = install ]; then
   prefix=${2:-$HOME/.local}

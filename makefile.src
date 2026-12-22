@@ -31,26 +31,22 @@ src_files=$(po_files) Makefile common.mak README.IDE RHIDE.BIN RHIDE.SRC \
 	rhide_ch.log todo rhide.env \
 	LINUX.TXT rhide.var VCSA.SH common.var configure \
 	ideversi.in ideversi.cc readme.key rhide_.env iconv.c \
-	moveifch gprexp.gpr gprexp.mak rh.gpr rh.mak conio.o \
+	moveifch gprexp.gpr gprexp.mak rh.gpr rh.mak \
 	tolf.cc tolf.gpr tolf.mak tocrlf.gpr tocrlf.mak \
 	copyrite.gpr copyrite.mak rhidex rhgdbx eterm-rhide \
 	rhide.spec aclocal.m4 config.guess config.in config.sub \
 	configure.in configure.sub install.sh rh_comm.gpr rh_comm.mak
 
-subdirs=libide librhgdb libtvgdb libtvuti include doc libgdb \
+subdirs=libide librhgdb libtvgdb libtvuti include doc \
 	rhgdb debobj nodebobj po tvdemo librhuti share\
 	$(ADD_SUBDIRS)
-my_subdirs=libide librhgdb libtvgdb include doc libgdb rhgdb po libtvuti \
+my_subdirs=libide librhgdb libtvgdb include doc rhgdb po libtvuti \
 	   debobj nodebobj librhuti
 po_subdirs=libide librhgdb libtvgdb libtvuti rhgdb tvdemo
 
 additional_bin_files=
 ifeq ($(rhide_OS),Linux)
 additional_bin_files=rhidex rhgdbx
-endif
-ifeq ($(strip $(GDB_SRC)),no)
-additional_bin_files:=$(filter-out rhgdbx,$(additional_bin_files))
-subdirs:=$(filter-out libgdb rhgdb librhgdb libtvgdb,$(subdirs))
 endif
 ifeq ($(shell which makeinfo 2>/dev/null),)
 # the online help needs makeinfo (texinfo package)
@@ -64,17 +60,10 @@ install_data_files_common=rhide_.env
 install_data_files_Linux=eterm-rhide
 install_data_files=$(install_data_files_common) $(install_data_files_$(rhide_OS))
 
-# GDB_SRC=no (set by configure) selects the build without the integrated
-# debugger: no libgdb, no rhgdb, and rhide is linked from ide.exe.
-ifeq ($(strip $(GDB_SRC)),no)
-rhide_main=ide.exe
-rhgdb_main=
-libgdb_h=
-else
+# idegc.exe is RHIDE with the integrated debugger, which uses the installed
+# gdb. ide.exe is the same without it; it can be built with "make ide.exe".
 rhide_main=idegc.exe
 rhgdb_main=rhgdb/rhgdb.exe
-libgdb_h=libgdb/libgdbrh.h
-endif
 
 main_executables=gpr2mak.exe gprexp.exe $(rhide_main) $(rhgdb_main)
 
@@ -82,7 +71,7 @@ include $(RHIDESRC)/common.mak
 
 programs=gpr2mak.exe $(rhide_main) $(rhgdb_main) gprexp.exe
 
-all:: $(libgdb_h) init.version $(programs)
+all:: init.version $(programs)
 
 # these are the targets, which cannot build with RHIDE
 
@@ -92,10 +81,7 @@ all:: $(libgdb_h) init.version $(programs)
 
 .PHONY: needed touch_gprs
 
-needed: libgdb/libgdbrh.h libgdb/libgdbrh.a init.version
-
-libgdb/libgdbrh.h libgdb/libgdbrh.a:
-	$(MAKE) -C libgdb $(FLAGS_TO_PASS) $(notdir $@)
+needed: init.version
 
 rhgdb/rhgdb.exe:: rhgdb/version.cc
 	$(MAKE) -C rhgdb $(FLAGS_TO_PASS)
@@ -109,8 +95,6 @@ gpr2mak.exe:: gpr2mak.mak force
 ide.exe:: rhide_.mak force
 	$(MAKE) -f rhide_.mak $(FLAGS_TO_PASS)
 	
-idegc.exe rhgdb/rhgdb.exe:: libgdb/libgdbrh.a
-
 idegc.exe ide.exe gpr2mak.exe gprexp.exe:: ideversi.cc
 
 idegc.exe:: rhide.mak force

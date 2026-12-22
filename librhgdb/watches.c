@@ -1,23 +1,20 @@
-/* Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details */
+/* Copyright (C) 1996-2001 Robert Hoehne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
-#include <libgdbrh.h>
+/* Modified in 2026 for the machine interface of GDB, see gdbinter.c */
 #include <librhgdb.h>
 #include <rhgdbint.h>
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-
-static char command[1024];
 
 char *
 EvaluateWatch(const char *watch, int force)
 {
-  char *ret, *end;
+  char *ret, *end, *command;
 
-#if 1
-  if (!debugger_started && !force)
+  if (!debugger_started() && !force)
     return NULL;
-#endif
+  command = (char *) malloc(strlen(watch) + 10);
   sprintf(command, "print %s", watch);
   /*
      Do not call the select_source_line. This can happen, when
@@ -26,6 +23,7 @@ EvaluateWatch(const char *watch, int force)
   reset_command++;
   Command(command, 0);
   reset_command--;
+  free(command);
   ret = gdb_output_buffer;
   if (*ret != '$')
     return NULL;
@@ -41,51 +39,25 @@ EvaluateWatch(const char *watch, int force)
   end = ret + strlen(ret) - 1;
   if (*end == '\n')
     *end = 0;
+  utf8_to_latin1(ret);
   return ret;
-}
-
-static
-const char * get_assign_string()
-{
-  const struct op_print *op_tab = current_language->la_op_print_tab;
-  int i = 0;
-  while (op_tab[i].string != NULL)
-  {
-    if (op_tab[i].opcode == BINOP_ASSIGN)
-      return op_tab[i].string;
-    i++;
-  }
-  return "=";
 }
 
 char *
 SetValue(char *var, char *expr)
 {
-  char *tmp, *ret;
+  char *command;
+  const char *assign;
 
-  ret = EvaluateWatch(var, 0);
-  if (!ret)
+  if (!EvaluateWatch(var, 0))
     return NULL;
-  tmp = strdup(ret);
-  sprintf(command, "set variable %s %s %s", var, get_assign_string(), expr);
+  Command("show language", 0);
+  assign = strstr(gdb_output_buffer, "pascal") ? ":=" : "=";
+  command = (char *) malloc(strlen(var) + strlen(expr) + 30);
+  sprintf(command, "set variable %s %s %s", var, assign, expr);
   reset_command++;
   Command(command, 0);
   reset_command--;
-#if 0
-  if (gdb_error)
-  {
-    ret = strdup(error_start);
-    sprintf(command, "set %s=%s", var, tmp);
-    reset_command++;
-    Command(command, 0);
-    reset_command--;
-    strcpy(command, ret);
-    free(ret);
-    free(tmp);
-    return command;
-  }
-#endif
-  free(tmp);
+  free(command);
   return EvaluateWatch(var, 0);
 }
-

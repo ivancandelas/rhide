@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_tvgdbFunctions
 #include <libtvgdb.h>
 
@@ -110,14 +111,14 @@ TCallStackListBox::getText(char *dest, ccIndex item, short maxlen)
     BaseName(fe->file_name, bname);
     if (fe->line_number >= 0)
     {
-      char temp[16];
+      char temp[32];
 
       sprintf(temp, ":%d: ", fe->line_number);
       string_cat(bname, temp);
     }
     else
     {
-      char temp[16];
+      char temp[32];
 
       sprintf(temp, ":0x%08lx: ", fe->address);
       string_cat(bname, temp);
@@ -132,7 +133,7 @@ TCallStackListBox::getText(char *dest, ccIndex item, short maxlen)
   }
   else
   {
-    char temp[16];
+    char temp[32];
 
     sprintf(temp, "0x%08lx: ", fe->address);
     tmp = temp;

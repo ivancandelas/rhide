@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TProgram
 #define Uses_TDeskTop
 #define Uses_TRect
@@ -113,7 +114,7 @@ AddWatchEntry(char *_buffer)
   d = new TWatchDialog(TRect(10, 2, 70, 10), _("Add to watch list"),
                        _buffer ? _buffer : "", 0);
   if (TProgram::deskTop->execView(d) == cmOK)
-    AddWatch(d->input->data);
+    AddWatch((char *) d->input->getData());
   destroy(d);
 }
 

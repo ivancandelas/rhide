@@ -43,8 +43,8 @@ INCLUDE_DIRS=$(RHIDESRC)/rhgdb/include $(RHIDESRC)/librhgdb/include\
 	$(RHIDESRC)/libtvgdb/include $(RHIDESRC)/libtvuti/include\
 	$(RHIDESRC)/librhuti $(RHIDESRC)/include $(TV_INC)\
 	$(SETSRC)/settvuti/include $(SETSRC)/include
-LIB_DIRS=../librhgdb ../libtvgdb ../libtvuti ../librhuti ../libgdb $(TVOBJ)\
-	$(SETOBJ) $(PCRE_OBJ)
+LIB_DIRS=../librhgdb ../libtvgdb ../libtvuti ../librhuti $(TVOBJ) $(SETOBJ)\
+	$(PCRE_OBJ)
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=-O2
 C_WARN_FLAGS=-Wall -Werror
@@ -54,7 +54,7 @@ C_P_LANG_FLAGS=
 C_FPC_LANG_FLAGS=
 C_F_LANG_FLAGS=
 C_ADA_LANG_FLAGS=
-LIBS=tvgdb rhgdb tvuti rhuti set rhtv gdbrh
+LIBS=tvgdb rhgdb tvuti rhuti set rhtv 
 LD_EXTRA_FLAGS=
 C_EXTRA_FLAGS=-DFOR_LIBSET
 LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\

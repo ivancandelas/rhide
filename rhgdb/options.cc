@@ -1,5 +1,6 @@
 /* Copyright (C) 1996-2002 Robert H”hne, see COPYING.RH for details */
 /* This file is part of RHIDE. */
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
 #define Uses_TSItem
 #define Uses_TDialog
 #define Uses_TScreen
@@ -43,7 +44,7 @@ TWindowInit(TEnvironmentDialog::initFrame)
 {
   TRect
     r;
-  char *
+  const char *
     tmp;
   char
     tabstring[10];
@@ -129,7 +130,7 @@ TWindowInit(TEnvironmentDialog::initFrame)
   r.b.y = r.a.y + 1;
   tab = new TEnterInputLine(r, 4);
   tab->setData(tabstring);
-  tab->SetValidator(new TRangeValidator(1, 100));
+  tab->setValidator(new TRangeValidator(1, 100));
   insert(tab);
   r.a.x = 2 + 20 + 2;
   r.b.x = r.a.x + cstrlen(tmp) + 1;

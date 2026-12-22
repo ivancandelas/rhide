@@ -63,7 +63,9 @@
 #define Uses_TNoCaseStringCollection
 #define Uses_TDialog
 #define Uses_TScroller
+#define Uses_TVCodePage
 #include <libide.h>
+#include <tv/unix/utf8.h>
 #include <inf.h>
 
 #define Uses_TInputLinePiped
@@ -878,7 +880,7 @@ About()
   TStaticText *text;
   char buffer[1000];
 
-  dialog = new TDialog(TRect(0, 0, 60, 19), _("About RHIDE"));
+  dialog = new TDialog(TRect(0, 0, 60, 20), _("About RHIDE"));
   dialog->options |= ofCentered;
   sprintf(buffer, "\003%s\n"
           "\003(%s)\n"
@@ -886,6 +888,7 @@ About()
           "\003%s\n"
           "\003%s\n\003\n"
           "\003%s, %d-%d\n"
+          "\003Linux x86_64 fork: (C) 2026 Ivan Candelas\n"
           "\003\n%s%s\n"
           "%s%s\n"
           "%s%s\n"
@@ -914,7 +917,7 @@ About()
           , gdb_version()
 #endif
           );
-  text = new TStaticText(TRect(0, 0, 58, 14), buffer);
+  text = new TStaticText(TRect(0, 0, 58, 15), buffer);
   text->options |= ofCentered;
   dialog->insert(text);
   TRect r(25, dialog->size.y - 3, 35, dialog->size.y - 1);
@@ -2499,8 +2502,19 @@ $(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) $(RHIDE_BIN_DIR)/../share/info /usr/sha
   convert_num_pad = 1;
 #endif
   TScreen::suspend();
-  fprintf(stderr, _("This is %s. Copyright (c) 1996-2002 by Robert H”hne\n"),
-          IDEVersion);
+  char banner[512];
+  char *name;
+
+  snprintf(banner, sizeof(banner),
+           _("This is %s. Copyright (c) 1996-2002 by Robert H”hne\n"),
+           IDEVersion);
+  // The sources use the code page 437
+  name = TVTerminalIsUTF8()? strstr(banner, "H\224hne") : NULL;
+  if (name)
+    fprintf(stderr, "%.*sH\303\266hne%s", (int) (name - banner), banner,
+            name + 5);
+  else
+    fputs(banner, stderr);
   fprintf(stderr, "             (%s %s)\n", build_date, build_time);
   TScreen::resume();
   PrintSetDefaults();

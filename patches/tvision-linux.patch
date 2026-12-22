@@ -1,3 +1,339 @@
+diff --git a/tvision/classes/codepage.cc b/tvision/classes/codepage.cc
+index ca11e1f..8cc8869 100644
+--- a/tvision/classes/codepage.cc
++++ b/tvision/classes/codepage.cc
+@@ -2856,6 +2856,181 @@ uint16 TVCodePage::convertCP_2_U16(char val)
+  return appToUnicode[(uchar)val];
+ }
+ 
++/*****************************************************************************
++ UTF-8 text with an 8 bits editor. Added in 2026 for the RHIDE x86_64 port.
++
++ The characters of the text are stored using one byte. The ones found in the
++application code page (accents, frames) use their normal code. For any other
++character one of the codes that Turbo Vision doesn't need to draw the
++interface is reserved until the end of the program, so the text can be shown
++and saved without losses. The drivers must use ByteToUni to draw.
++*****************************************************************************/
++
++static const uchar spareCodes[]=
++{// First the ones that can also be typed, control codes at the end
++ 0x80,0x90,0x81,0x82,0x84,0x88,0x91,0x92,0x94,0x98,0x9b,0x7f,
++ 0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x11,0x12,0x13,0x14,0x15,0x1d,0x1e,0x1f
++};
++const int cSpareCodes=sizeof(spareCodes);
++static unsigned spareUnicode[cSpareCodes];
++
++int TVCodePage::IsSpareCode(uchar code)
++{
++ for (int i=0; i<cSpareCodes; i++)
++     if (spareCodes[i]==code)
++        return i+1;
++ return 0;
++}
++
++// Unicode without counting the spare codes
++static unsigned FixedUnicode(uchar code)
++{
++ if (code<128)
++    return code;
++ // The table of ISOLatin1Linux isn't exact for some letters
++ if (code>=0xA0 && TVCodePage::GetAppCodePage()==TVCodePage::ISOLatin1Linux)
++    return code;
++ return TVCodePage::convertCP_2_U16(code);
++}
++
++unsigned TVCodePage::ByteToUni(uchar code)
++{
++ int i=IsSpareCode(code);
++ if (i && spareUnicode[i-1])
++    return spareUnicode[i-1];
++ return code<32 ? convertCP_2_U16(code) : FixedUnicode(code);
++}
++
++int TVCodePage::UniToByte(unsigned u)
++{
++ int i;
++ if (u<128)
++    return u;
++ if (u>=0xA0 && u<256 && FixedUnicode(u)==u) // The most used
++    return u;
++ for (i=0; i<cSpareCodes; i++)
++     if (spareUnicode[i]==u)
++        return spareCodes[i];
++ for (i=128; i<256; i++)
++     if (!IsSpareCode(i) && FixedUnicode(i)==u)
++        return i;
++ for (i=0; i<cSpareCodes; i++)
++    {
++     if (!spareUnicode[i])
++        spareUnicode[i]=u;
++     if (spareUnicode[i]==u)
++        return spareCodes[i];
++    }
++ return -1;
++}
++
++/**[txh]********************************************************************
++
++  Description:
++  Converts UTF-8 text to bytes. dest can be the same as orig.
++  
++  Return: The length, -1 if this isn't UTF-8 (dest unchanged) or -2 if it
++can't be represented (dest unchanged).
++  
++***************************************************************************/
++
++static int NextUTF8(const uchar *s, unsigned len, unsigned &u)
++{
++ static const unsigned minimum[4]={ 0,0x80,0x800,0x10000 };
++ if (*s<0x80)
++   {
++    u=*s;
++    return 1;
++   }
++ int extra=*s>=0xF0 && *s<0xF5 ? 3 : (*s>=0xE0 && *s<0xF0 ? 2 :
++           (*s>=0xC2 && *s<0xE0 ? 1 : 0));
++ if (!extra || (unsigned)extra>=len)
++    return 0;
++ u=*s & (0x3F>>extra);
++ for (int i=1; i<=extra; i++)
++    {
++     if ((s[i] & 0xC0)!=0x80)
++        return 0;
++     u=(u<<6) | (s[i] & 0x3F);
++    }
++ if (u<minimum[extra] || (u>=0xD800 && u<0xE000) || u>0x10FFFF)
++    return 0;
++ return extra+1;
++}
++
++int TVCodePage::UTF8ToBytes(char *dest, const char *orig, unsigned len)
++{
++ const uchar *s=(const uchar *)orig;
++ unsigned i,u;
++ int l, ret=0, needed=0;
++ unsigned old[cSpareCodes];
++ 
++ memcpy(old,spareUnicode,sizeof(old));
++ // First only check, to avoid changing dest
++ for (i=0; i<len; i+=l)
++    {
++     l=NextUTF8(s+i,len-i,u);
++     if (!l)
++        needed=-1;
++     else if (needed==0 && ((u<128 && IsSpareCode(u)) || UniToByte(u)<0))
++        needed=-2;
++     if (needed==-1)
++        break;
++    }
++ if (needed<0)
++   {
++    memcpy(spareUnicode,old,sizeof(old));
++    return needed;
++   }
++ for (i=0; i<len; i+=l)
++    {
++     l=NextUTF8(s+i,len-i,u);
++     dest[ret++]=(char)UniToByte(u);
++    }
++ return ret;
++}
++
++/**[txh]********************************************************************
++
++  Description:
++  The opposite of UTF8ToBytes. dest needs up to 4 bytes for each character.
++  
++  Return: The length.
++  
++***************************************************************************/
++
++unsigned TVCodePage::BytesToUTF8(char *dest, const char *orig, unsigned len)
++{
++ uchar *d=(uchar *)dest;
++ for (; len; len--, orig++)
++    {
++     uchar c=(uchar)*orig;
++     int i=IsSpareCode(c);
++     unsigned u=i && spareUnicode[i-1] ? spareUnicode[i-1] : FixedUnicode(c);
++     if (u<0x80)
++        *d++=u;
++     else if (u<0x800)
++       {
++        *d++=0xC0 | (u>>6);
++        *d++=0x80 | (u & 0x3F);
++       }
++     else if (u<0x10000)
++       {
++        *d++=0xE0 | (u>>12);
++        *d++=0x80 | ((u>>6) & 0x3F);
++        *d++=0x80 | (u & 0x3F);
++       }
++     else
++       {
++        *d++=0xF0 | (u>>18);
++        *d++=0x80 | ((u>>12) & 0x3F);
++        *d++=0x80 | ((u>>6) & 0x3F);
++        *d++=0x80 | (u & 0x3F);
++       }
++    }
++ return d-(uchar *)dest;
++}
++
+ /**[txh]********************************************************************
+ 
+   Description:
+diff --git a/tvision/classes/linux/linuxkey.cc b/tvision/classes/linux/linuxkey.cc
+index 5f100eb..fa1c99e 100644
+--- a/tvision/classes/linux/linuxkey.cc
++++ b/tvision/classes/linux/linuxkey.cc
+@@ -49,6 +49,7 @@
+ #include <tv/linux/key.h>
+ #include <tv/linux/screen.h>
+ #include <tv/linux/log.h>
++#include <tv/unix/utf8.h>
+ 
+ int            TGKeyLinux::hIn=-1;
+ FILE          *TGKeyLinux::fIn=NULL;
+@@ -473,6 +474,25 @@ int TGKeyLinux::GetKeyParsed()
+     return -3;
+    }
+ 
++ // Multibyte UTF-8 character, convert it to the 8 bits input code page
++ if (nextVal>=0xC2 && nextVal<0xF5 && TVTerminalIsUTF8())
++   {
++    int extra=nextVal<0xE0 ? 1 : (nextVal<0xF0 ? 2 : 3);
++    unsigned u=nextVal & (0x3F>>extra);
++    while (extra--)
++      {
++       int c=fgetc(fIn);
++       if (c==EOF || (c & 0xC0)!=0x80)
++         {// Broken sequence, don't loose the last one
++          nextKey=c==EOF ? -1 : c;
++          return '?';
++         }
++       u=(u<<6) | (c & 0x3F);
++      }
++    int conv=TVCodePage::UniToByte(u);
++    return conv<32 ? '?' : conv;
++   }
++
+  return nextVal;
+ }
+ 
+diff --git a/tvision/classes/linux/linuxscr.cc b/tvision/classes/linux/linuxscr.cc
+index b572cba..181245b 100644
+--- a/tvision/classes/linux/linuxscr.cc
++++ b/tvision/classes/linux/linuxscr.cc
+@@ -121,6 +121,7 @@ are just broken.
+ #include <tv/linux/key.h>
+ #include <tv/linux/mouse.h>
+ #include <tv/linux/log.h>
++#include <tv/unix/utf8.h>
+ 
+ #ifdef h386LowLevel
+  #if HAVE_OUTB_IN_SYS
+@@ -670,6 +671,12 @@ void TScreenLinux::AvoidUTF8Mode()
+  origUTF8Mode=isInUTF8();
+  if (origUTF8Mode==-1)
+     LOG("Error determining UTF-8 mode");
++ // With an UTF-8 locale we use it, see writeBlock
++ if (TVTerminalIsUTF8())
++   {
++    fputs(ENTER_UTF8,fOut);
++    return;
++   }
+  // If necesary exit from it
+  if (origUTF8Mode==1)
+     fputs(EXIT_UTF8,fOut);
+@@ -764,6 +771,10 @@ int TScreenLinux::InitOnce()
+     GuessCodePageFromLANG();
+    }
+ 
++ // We send Unicode, so the encoding of the loaded font doesn't matter
++ if (TVTerminalIsUTF8())
++    installedACM=installedSFM=TVCodePage::ISOLatin1Linux;
++
+  #ifdef DEBUG_CODEPAGE
+  fprintf(stderr,"Using: AppCP: 0x%08lX ScrCP: 0x%08lX InpCP: 0x%08lX\n",
+          forcedAppCP!=-1 ? forcedAppCP : installedACM,
+@@ -824,6 +835,9 @@ int TScreenLinux::InitOnce()
+ 
+ void TScreenLinux::DetectVCS()
+ {
++ // The VCS devices only have positions of the font, not characters
++ if (TVTerminalIsUTF8())
++    return;
+  /*
+   * This approach was suggested by:
+   * Martynas Kunigelis <algikun@santaka.sc-uni.ktu.lt>
+@@ -1007,7 +1021,7 @@ TScreenLinux::TScreenLinux()
+  // like in the VCSA case.
+  // How do I know the previous settings to restore them? I taked a look
+  // at the Linux kernel and couldn't find a way to get disp_ctrl.
+- if (!canWriteVCS())
++ if (!canWriteVCS() && !TVTerminalIsUTF8())
+     fputs("\e)K\xE",fOut);
+  // This is our state, save it
+  tcgetattr(hOut,&outTermiosNew);
+@@ -1051,7 +1065,7 @@ void TScreenLinux::Suspend()
+  setCursorType(startupCursor);
+  // Restore cursor position, attributes and charset
+  // Here I just guess the previous state was G0 + no display control :-(
+- if (!canWriteVCS())
++ if (!canWriteVCS() && !TVTerminalIsUTF8())
+     fputs("\e)0\xF",fOut);
+  // Reset the palette, lamentably we don't know the original state :-(
+  if (tioclinuxOK)
+@@ -1063,6 +1077,8 @@ void TScreenLinux::Suspend()
+  // Restore UTF-8 mode
+  if (origUTF8Mode==1)
+     fputs(ENTER_UTF8,fOut);
++ else if (origUTF8Mode==0)
++    fputs(EXIT_UTF8,fOut);
+  // Is that a Linux bug? Sometime \E8 works, others not.
+  fputs("\E8",fOut);
+  // Restore cursor position
+@@ -1129,7 +1145,7 @@ void TScreenLinux::Resume()
+  // Set our cursor shape
+  setCursorType(oldCursorLines);
+  // Set the charset
+- if (!canWriteVCS())
++ if (!canWriteVCS() && !TVTerminalIsUTF8())
+     fputs("\e)K\xE",fOut);
+  LOG("TScreenLinux Resume");
+ }
+@@ -1186,6 +1202,16 @@ void TScreenLinux::SaveScreen()
+           do
+             {
+              character=fgetc(TGKeyLinux::fIn);
++             if (character>=0xC2 && TVTerminalIsUTF8())
++               {
++                char utf[5], byte[5];
++                int extra=character<0xE0 ? 1 : (character<0xF0 ? 2 : 3), i;
++                utf[0]=character;
++                for (i=1; i<=extra; i++)
++                    utf[i]=fgetc(TGKeyLinux::fIn);
++                character=TVCodePage::UTF8ToBytes(byte,utf,extra+1)==1 ?
++                          (uchar)byte[0] : '?';
++               }
+              if (character!=-1)
+                {
+                 if (character==10)
+@@ -1426,6 +1452,12 @@ void TScreenLinux::writeBlock(int dst, int len, ushort *old, ushort *src)
+        Note that Unicode 0xF000 | character means that character
+        must pass unchanged to the screen
+     */
++    if (TVTerminalIsUTF8())
++      {
++       char seq[4];
++       fwrite(seq,1,TVPutCharUTF8(seq,code),fOut);
++       continue;
++      }
+     #define CTRL_ALWAYS 0x0800f501  /* Cannot be overridden by disp_ctrl */
+     if (code<32 && ((CTRL_ALWAYS>>code) & 1))
+       {/* This character can't be printed, we must use unicode */
 diff --git a/tvision/classes/unix/unixscr.cc b/tvision/classes/unix/unixscr.cc
 index 4e7b786..af121f7 100644
 --- a/tvision/classes/unix/unixscr.cc
@@ -57,7 +393,7 @@ index cdf7b06..d9df327 100644
  
  // Eterm code, Linux console style
 diff --git a/tvision/classes/unix/xtermkey.cc b/tvision/classes/unix/xtermkey.cc
-index 1acc5ad..4b0c280 100644
+index 1acc5ad..ad55e50 100644
 --- a/tvision/classes/unix/xtermkey.cc
 +++ b/tvision/classes/unix/xtermkey.cc
 @@ -28,6 +28,8 @@
@@ -77,7 +413,29 @@ index 1acc5ad..4b0c280 100644
  #include <tv/linux/log.h>
  
  int            TGKeyXTerm::hIn=-1;
-@@ -718,6 +721,25 @@ int TGKeyXTerm::GetKeyParsed()
+@@ -558,6 +561,21 @@ void TGKeyXTerm::PopulateTree()
+      AddKey((uchar *)b,csiKeys4[i].code,csiKeys4[i].mods);
+     }
+ 
++ // F1-F4 with modifiers: CSI 1 ; Modifiers Letter
++ for (i=0; i<4; i++)
++    {
++     static const int mods[7]={ kblShift, kblAltL, kblShift | kblAltL, kblCtrl,
++                                kblCtrl | kblShift, kblCtrl | kblAltL,
++                                kblCtrl | kblShift | kblAltL };
++     static const int codes[4]={ kbF1, kbF2, kbF3, kbF4 };
++     int m;
++     for (m=0; m<7; m++)
++        {
++         sprintf(b,"[1;%d%c",m+2,'P'+i);
++         AddKey((uchar *)b,codes[i],mods[m]);
++        }
++    }
++
+  // Eterm rarities:
+  // Shift+arrows
+  AddKey((uchar *)"[a",kbUp,kblShift);
+@@ -718,6 +736,25 @@ int TGKeyXTerm::GetKeyParsed()
      return -3;
     }
  
@@ -96,8 +454,8 @@ index 1acc5ad..4b0c280 100644
 +         }
 +       u=(u<<6) | (c & 0x3F);
 +      }
-+    uchar conv=u<0xFFFF ? TVCodePage::convertU16_2_InpCP(u) : 0;
-+    return conv ? conv : '?';
++    int conv=TVCodePage::UniToByte(u);
++    return conv<32 ? '?' : conv;
 +   }
 +
   return nextVal;
@@ -169,12 +527,30 @@ index 1ea10eb..51bef22 100644
      // Convert the value to something in the ISO-Latin-1 range.
      // Use the DEC graphics for some values in the control range.
      if (code==12 || code==14)
+diff --git a/tvision/include/tv/codepage.h b/tvision/include/tv/codepage.h
+index 225a2e1..c1b3aa9 100644
+--- a/tvision/include/tv/codepage.h
++++ b/tvision/include/tv/codepage.h
+@@ -101,6 +101,13 @@ public:
+  static uint16  convertCP_2_U16(char val);
+  static char    convertU16_2_InpCP(uint16 val);
+  static uint16  convertInpCP_2_U16(char val);
++ // Unicode text using spare codes of the application code page, see
++ // codepage.cc. UniToByte returns -1 if there are no more codes.
++ static int      UniToByte(unsigned unicode);
++ static unsigned ByteToUni(uchar code);
++ static int      IsSpareCode(uchar code);
++ static int      UTF8ToBytes(char *dest, const char *orig, unsigned len);
++ static unsigned BytesToUTF8(char *dest, const char *orig, unsigned len);
+ 
+  // Arbitrary names for the supported code pages
+  // Just to avoid using the magics, look in codepage.cc for more information
 diff --git a/tvision/include/tv/unix/utf8.h b/tvision/include/tv/unix/utf8.h
 new file mode 100644
-index 0000000..3ad64f5
+index 0000000..b369002
 --- /dev/null
 +++ b/tvision/include/tv/unix/utf8.h
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,59 @@
 +/* Helpers to talk to UTF-8 terminals.
 +   Added for the RHIDE Linux x86_64 port, 2026. GPL, see copying.
 +   Turbo Vision keeps 8 bits characters internally, here we convert them
@@ -184,6 +560,7 @@ index 0000000..3ad64f5
 +
 +#include <stdlib.h>
 +#include <strings.h>
++#include <wchar.h>
 +
 +// The locale is the only hint we have about the encoding of the terminal
 +static inline int TVTerminalIsUTF8()
@@ -223,7 +600,10 @@ index 0000000..3ad64f5
 +// Same but for a character in the application code page
 +static inline int TVPutCharUTF8(char *p, uchar code)
 +{
-+ unsigned u=TVCodePage::convertCP_2_U16(code);
++ unsigned u=TVCodePage::ByteToUni(code);
++ // Only the characters that use one column can be shown
++ if (u>=0x300 && (u>0xFFFF || (u<0xE000 && wcwidth(u)!=1)))
++    u='?';
 + // Internal codes without Unicode are mapped to the private area
 + if (u<32 || u==127 || (u>=0xE000 && u<0xF900) || u==0xFFFF)
 +    u=code>=32 && code<127 ? code : ' ';

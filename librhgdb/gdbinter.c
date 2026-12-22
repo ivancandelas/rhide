@@ -1,568 +1,965 @@
-/* Copyright (C) 1996-2001 Robert H”hne, see COPYING.RH for details */
+/* Copyright (C) 1996-2001 Robert Hoehne, see COPYING.RH for details */
+/* Copyright (C) 2026 Ivan Candelas */
 /* This file is part of RHIDE. */
-#include <libgdbrh.h>
-#include <stdio.h>
-#include <string.h>
-#include <setjmp.h>
+/* Modified in 2026 for the x86_64 Linux port, see README.md */
+/*
+  Interface to GDB.
+
+  RHIDE was linked with the GDB 5 sources. Now it starts the installed gdb as
+  a separate process and talks to it with the GDB machine interface (MI), so
+  it understands the programs made by the current compilers.
+
+  The commands sent by the rest of this library are the usual console
+  commands of GDB, the answers which matter are taken from the MI records.
+*/
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include <librhgdb.h>
 #include <rhgdbint.h>
-
+#include <ctype.h>
+#include <errno.h>
 #include <signal.h>
-#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
 
-#ifdef OLD_GDB
-void gdb_init(char *);
-#else
-extern void error_init(void);
-void gdb_init(char *argv0);
-#endif
-
+int breakpoint_created = 0;
 int last_breakpoint_number = 0;
 int last_breakpoint_line = 0;
-char *last_breakpoint_file;
+char *last_breakpoint_file = NULL;
 unsigned long last_breakpoint_address = 0;
 int invalid_line = 0;
-int gdb_error = 0;
-char *error_start;
 int reset_command = 0;
-
 int switch_to_user = 1;
+unsigned long stop_pc = 0;
 
 static int user_screen_shown = 0;
 
-static int signal_start;
-static int signal_end;
+/* ---------------------------- text buffers ---------------------------- */
 
-void
-annotate_signalled()
+typedef struct
 {
-  DEBUG("|signalled|");
+  char *text;
+  size_t len, size;
 }
+textbuf;
 
-void
-annotate_signal_name()
+static void
+tb_add(textbuf * t, const char *s, size_t len)
 {
-  DEBUG("|signal_name|");
-  signal_start = get_gdb_output_buffer();
-}
-
-void
-annotate_signal_name_end()
-{
-  DEBUG("|signal_name_end|");
-}
-
-void
-annotate_signal_string()
-{
-  DEBUG("|signal_string|");
-}
-
-void
-annotate_signal_string_end()
-{
-  char *signal;
-
-  DEBUG("|signal_string_end|");
-  signal_end = get_gdb_output_buffer();
-  signal = (char *) alloca(signal_end - signal_start + 1);
-  strncpy(signal, gdb_output_buffer + signal_start,
-          signal_end - signal_start);
-  signal[signal_end - signal_start] = 0;
-  if (user_screen_shown)
+  if (t->len + len + 1 > t->size)
   {
-    ShowDebuggerScreen();
-    _UserWarning(WARN_SIGNALED, signal);
-    ShowUserScreen();
+    t->size = (t->len + len + 1) * 2;
+    t->text = (char *) realloc(t->text, t->size);
+    if (!t->text)
+      abort();
   }
-  else
-    _UserWarning(WARN_SIGNALED, signal);
-  // An attempt to recover after SIGINT and other signals
-
-  if (1 ||                      /*
-                                   Why this ? 
-                                 */
-      strncmp(signal, "SIGINT,", 7) == 0
-      || strncmp(signal, "SIGFPE,", 7) == 0
-      || strncmp(signal, "SIGABRT,", 8) == 0
-      || strncmp(signal, "SIGSEGV,", 8) == 0
-      || strncmp(signal, "SIGILL,", 8) == 0)
-  {
-    force_disassembler_window = 1;
-  }
-  else
-  {
-    call_reset = 1;
-  }
+  memcpy(t->text + t->len, s, len);
+  t->len += len;
+  t->text[t->len] = 0;
 }
 
-void
-annotate_signal()
+static textbuf out_buf, err_buf;
+static char empty_text[1];
+char *gdb_output_buffer = empty_text;
+char *gdb_error_buffer = empty_text;
+
+static void
+clear_text(textbuf * t, char **buffer)
 {
-  DEBUG("|signal|");
+  t->len = 0;
+  tb_add(t, "", 0);
+  *buffer = t->text;
 }
-
-#ifdef __DJGPP__
-#include <dpmi.h>
-#endif
-
-void
-annotate_exited(int exitstatus)
-{
-  _DEBUG("|exited(%d)|", exitstatus);
-#ifdef __DJGPP__
-  /*
-     this is very important. The exit code of a djgpp program
-     disables interrupts and after this there is no other interrupt
-     called, which enables interrupts with the iret. 
-   */
-  __dpmi_get_and_enable_virtual_interrupt_state();
-#endif
-  ShowDebuggerScreen();
-  DeleteBreakPoints();
-  __EndSession(exitstatus);
-}
-
-void
-annotate_error()
-{
-  _DEBUG("|error|");
-  /*
-     gdb_error = 1; 
-   */
-}
-
-void
-annotate_error_begin()
-{
-  _DEBUG("a_error_begin\n");
-  /*
-     error_start = gdb_output_buffer + strlen(gdb_output_buffer); 
-   */
-}
-
-void
-CreateBreakPointHook(struct breakpoint *b)
-{
-  struct symtab_and_line s = find_pc_line(b->address, 0);
-
-  last_breakpoint_number = b->number;
-  invalid_line = (b->line_number != s.line);
-  last_breakpoint_address = b->address;
-  last_breakpoint_line = s.line;
-  if (s.symtab)
-    last_breakpoint_file = s.symtab->filename;
-  else
-    last_breakpoint_file = NULL;
-}
-
-#ifdef OLD_GDB
-static int top_level_val;
-
-#define SET_TOP_LEVEL() \
-  (((top_level_val = setjmp (error_return)) \
-    ? (PTR) 0 : (PTR) memcpy (quit_return, error_return, sizeof (jmp_buf))) \
-   , top_level_val)
-#endif
-
-void
-annotate_starting()
-{
-  DEBUG("|starting|");
-  ShowUserScreen();
-}
-
-void
-annotate_stopped()
-{
-  struct symtab_and_line s;
-  char *fname = NULL;
-
-  DEBUG("|stopped|");
-  ShowDebuggerScreen();
-  init_started();
-  if (!reset_command)
-  {
-    char *dirname = NULL, *fullname = NULL;
-    s = find_pc_line(stop_pc, 0);
-    if (s.symtab != NULL)
-    {
-      fname = s.symtab->filename;
-      dirname = s.symtab->dirname;
-      fullname = s.symtab->fullname;
-    }
-    _DEBUG("select_source_line(%s,%s,%s)\n", fname, dirname, fullname);
-    _select_source_line(fname, s.line, dirname, fullname);
-  }
-  _DEBUG("a_stopped(%s,%d)\n", fname, s.line);
-}
-
-char *gdb_output_buffer = NULL;
-char *gdb_error_buffer = NULL;
-long gdb_output_pos = 0;
-long gdb_error_pos = 0;
-
-#ifdef OLD_GDB
-#define blocksize 2048
-
-long gdb_output_size = 0;
-long gdb_error_size = 0;
-
-#define RESIZE(x) \
-do {\
-  x##_size += blocksize;\
-  x##_buffer = (char *)realloc(x##_buffer,x##_size);\
-} while (0)
-
-#define APPEND(x,s) \
-do {\
-  int len = strlen(s);\
-  if (len + x##_pos >= x##_size) RESIZE(x);\
-  memcpy(x##_buffer+x##_pos,s,len);\
-  x##_pos += len;\
-  x##_buffer[x##_pos] = 0;\
-} while (0)
-
-#define RESET(x) \
-do {\
-  *x##_buffer = 0;\
-  x##_pos = 0;\
-} while (0)
-
-#endif
-
-/* Moved from gdb-4.18  (gdb/main.c) as main.c does not go into libgdb.a  */
-/* Whether this is the command line version or not */
-int tui_version = 0;
-
-/* Whether xdb commands will be handled */
-int xdb_commands = 0;
-
-/* Whether dbx commands will be handled */
-int dbx_commands = 0;
-
-RH_GDB_FILE *gdb_stdout;
-RH_GDB_FILE *gdb_stderr;
-RH_GDB_FILE *gdb_stdlog;
-RH_GDB_FILE *gdb_stdtarg;
-
-int
-get_gdb_output_buffer(void)
-{
-#ifndef OLD_GDB
-  if (gdb_output_buffer)
-    free(gdb_output_buffer);
-  gdb_output_buffer = ui_file_xstrdup(gdb_stdout, &gdb_output_pos);
-#endif
-  return gdb_output_pos;
-}
-
-int
-get_gdb_error_buffer(void)
-{
-#ifndef OLD_GDB
-  if (gdb_error_buffer)
-    free(gdb_error_buffer);
-  gdb_error_buffer = ui_file_xstrdup(gdb_stderr, &gdb_error_pos);
-#endif
-  return gdb_error_pos;
-}
-
-#if defined(__DJGPP__) && defined(INCLUDE_WIN31_HACK)
-
-/* Here comes the hack for Windows 3.1x.
-   The case for setting breakpoints s handled in librhgdb by allowing
-   only up to 3 hw breakpoints. But GDB uses for executing the step/next
-   commands internal breakpoints, which are set by target_insert_breakpoint
-   and deleteted by target_delete_breakpoint.
-   Under DJGPP I can assume that we are using only the go32 target, so I
-   overwrite the target ops to inserting/deleting every time a hw
-   breakpoint.
-*/
-
-#include <dpmi.h>
-
-extern int win31;               /*
-
-                                   in librhgdb 
-                                 */
-static struct target_ops *_go32_ops;
-
-static int
-_win31_memory_insert_breakpoint(CORE_ADDR addr,
-                                char *shadow __attribute__ ((unused)))
-{
-  return go32_insert_hw_breakpoint(addr, 0	/*
-	   this is not used 
-	 */ );
-}
-
-static int
-_win31_memory_remove_breakpoint(CORE_ADDR addr,
-                                char *shadow __attribute__ ((unused)))
-{
-  return go32_remove_hw_breakpoint(addr, 0	/*
-	   this is not used 
-	 */ );
-}
-
-/* Pointer to array of target architecture structures; the size of the
-   array; the current index into the array; the allocated size of the 
-   array.  */
-extern struct target_ops **target_structs;
-extern unsigned target_struct_size;
-
-void
-__win31_hack()
-{
-  __dpmi_regs r;
-  unsigned i;
-
-  _go32_ops = NULL;
-  r.x.ax = 0x160a;
-  __dpmi_int(0x2f, &r);
-  if (r.x.ax == 0 && r.h.bh == 3)
-    win31 = 1;
-  else
-    win31 = 0;
-  if (!win31)
-    return;
-  for (i = 0; i < target_struct_size; i++)
-  {
-    if ((target_structs[i]->to_shortname) &&
-        (strcmp(target_structs[i]->to_shortname, "djgpp") == 0))
-    {
-      _go32_ops = target_structs[i];
-      break;
-    }
-  }
-  if (!_go32_ops)
-    return;
-  _go32_ops->to_insert_breakpoint = _win31_memory_insert_breakpoint;
-  _go32_ops->to_remove_breakpoint = _win31_memory_remove_breakpoint;
-}
-
-#endif /*
-          __DJGPP__ 
-        */
-
-static void __attribute__ ((constructor)) _init_librhgdb()
-{
-  char command[256];
-  void (*oldINT) (int);
-
-  oldINT = signal(SIGINT, SIG_DFL);
-
-#ifdef OLD_GDB
-  gdb_stdout = (GDB_FILE *) malloc(sizeof(GDB_FILE));
-  gdb_stdout->ts_streamtype = afile;
-  gdb_stdout->ts_filestream = stdout;
-  gdb_stdout->ts_strbuf = NULL;
-  gdb_stdout->ts_buflen = 0;
-
-  gdb_stderr = (GDB_FILE *) malloc(sizeof(GDB_FILE));
-  gdb_stderr->ts_streamtype = afile;
-  gdb_stderr->ts_filestream = stderr;
-  gdb_stderr->ts_strbuf = NULL;
-  gdb_stderr->ts_buflen = 0;
-  gdb_init("rhide");
-#else
-
-  /*
-     fragment from gdb/main.c  
-   */
-
-  gdb_stdout = mem_fileopen();  // stdio_fileopen (stdout);
-  gdb_stderr = mem_fileopen();  // stdio_fileopen (stderr);
-  gdb_stdlog = gdb_stderr;      /*
-                                   for moment 
-                                 */
-  gdb_stdtarg = gdb_stderr;     /*
-                                   for moment 
-                                 */
-  error_init();
-
-  /*
-     end of fragment from gdb/main.c  
-   */
-
-  gdb_init("rhide");
-#endif
-#if defined(__DJGPP__) && defined(INCLUDE_WIN31_HACK)
-  __win31_hack();
-#endif
-  signal(SIGINT, oldINT);
-  {
-    extern int rh_annotate;
-
-    rh_annotate = 0;            /*
-                                   This is used only to force to have annotate.o
-                                   known to the linker, otherwise you have to
-                                   link your program with this lib here like
-                                   -lrhgdb -lgdb -lrhgdb
-                                 */
-  }
-  sprintf(command, "set width %u", UINT_MAX);
-  Command(command, 0);
-  sprintf(command, "set height %u", UINT_MAX);
-  Command(command, 0);
-  Command("set print null-stop", 0);
-#if 0
-  Command("set print object on", 0);
-#endif
-  Command("set print vtbl on", 0);
-}
-
-void
-init_gdb(char *fname __attribute__ ((unused)))
-{
-  reset_gdb_output();
-  reset_gdb_error();
-  create_breakpoint_hook = CreateBreakPointHook;
-}
-
-void
-done_gdb()
-{
-  target_kill();
-  target_close(1);
-  create_breakpoint_hook = NULL;
-}
-
-void
-handle_gdb_command(char *command)
-{
-  /*
-     Strings may not be writtable. Therefore let's make local copy  
-   */
-  char *copy_of_command = strdup(command);
-
-#ifdef OLD_GDB
-  jmp_buf old_quit_return, old_error_return;
-
-  /*
-     Save the old jmp_buf's, because we may be
-     called nested 
-   */
-  memcpy(old_quit_return, quit_return, sizeof(jmp_buf));
-  memcpy(old_error_return, error_return, sizeof(jmp_buf));
-  gdb_error = 0;
-  _DEBUG("start of handle_gdb_command(%s)\n", command);
-  if (!SET_TOP_LEVEL())
-  {
-    execute_command(copy_of_command, 0);
-  }
-  _DEBUG("end of handle_gdb_command(%s)\n", command);
-  /*
-     Restore the old jmp_buf's 
-   */
-  memcpy(quit_return, old_quit_return, sizeof(jmp_buf));
-  memcpy(error_return, old_error_return, sizeof(jmp_buf));
-#else
-  /*
-     (GDB-5.0 is removing white space at end of string. So it's     
-   */
-  /*
-     modifying it  
-   */
-  catch_command_errors(execute_command, copy_of_command, 0, RETURN_MASK_ALL);
-#endif
-  free(copy_of_command);
-}
-
-#ifdef OLD_GDB
-void
-fputs_unfiltered(const char *linebuffer, GDB_FILE * stream
-                 __attribute__ ((unused)))
-{
-  _DEBUG("fputs_unfiltered(%s)\n", linebuffer);
-  APPEND(gdb_output, linebuffer);
-}
-#endif
 
 void
 reset_gdb_output()
 {
-#ifdef OLD_GDB
-  if (!gdb_output_buffer)
-    RESIZE(gdb_output);
-  RESET(gdb_output);
-#else
-  ui_file_rewind(gdb_stdout);
-  if (gdb_output_buffer)
-    *gdb_output_buffer = 0;
-#endif
+  clear_text(&out_buf, &gdb_output_buffer);
 }
 
 void
 reset_gdb_error()
 {
-#ifdef OLD_GDB
-  if (!gdb_error_buffer)
-    RESIZE(gdb_error);
-  RESET(gdb_error);
-#else
-  ui_file_rewind(gdb_stderr);
-  if (gdb_error_buffer)
-    *gdb_error_buffer = 0;
-#endif
+  clear_text(&err_buf, &gdb_error_buffer);
 }
 
-/* If nonzero, display time usage both at startup and for each command.  */
+static int
+utf8_locale()
+{
+  static int cached = -1;
 
-int display_time;
+  if (cached < 0)
+  {
+    const char *l = getenv("LC_ALL");
 
-/* If nonzero, display space usage both at startup and for each command.  */
-
-int display_space;
+    if (!l || !*l)
+      l = getenv("LC_CTYPE");
+    if (!l || !*l)
+      l = getenv("LANG");
+    l = l ? strchr(l, '.') : NULL;
+    cached = l && (!strncasecmp(l, ".UTF-8", 6) || !strncasecmp(l, ".UTF8", 5));
+  }
+  return cached;
+}
 
 void
-init_proc()
+utf8_to_latin1(char *s)
 {
+  unsigned char *from = (unsigned char *) s, *to = from;
+
+  if (!utf8_locale())
+    return;
+  while (*from)
+  {
+    if ((*from == 0xC2 || *from == 0xC3) && (from[1] & 0xC0) == 0x80)
+    {
+      *to++ = ((*from & 3) << 6) | (from[1] & 0x3F);
+      from += 2;
+    }
+    else
+      *to++ = *from++;
+  }
+  *to = 0;
 }
+
+/* ------------------------- parsing MI records ------------------------- */
+
+/* s points to the opening quote. Returns the position after the closing one
+   and stores the decoded text, if wanted */
+static const char *
+mi_cstring(const char *s, char **result)
+{
+  char *to = NULL;
+
+  if (result)
+    *result = to = (char *) malloc(strlen(s) + 1);
+  s++;
+  while (*s && *s != '"')
+  {
+    int c = (unsigned char) *s++;
+
+    if (c == '\\' && *s)
+    {
+      c = (unsigned char) *s++;
+      switch (c)
+      {
+        case 'n':
+          c = '\n';
+          break;
+        case 't':
+          c = '\t';
+          break;
+        case 'r':
+          c = '\r';
+          break;
+        case 'a':
+          c = '\a';
+          break;
+        case 'b':
+          c = '\b';
+          break;
+        case 'f':
+          c = '\f';
+          break;
+        case 'v':
+          c = '\v';
+          break;
+        case 'e':
+          c = 27;
+          break;
+        default:
+          if (c >= '0' && c <= '7')
+          {
+            int digits = 1;
+
+            c -= '0';
+            while (digits++ < 3 && *s >= '0' && *s <= '7')
+              c = c * 8 + *s++ - '0';
+          }
+          break;
+      }
+    }
+    if (to && c)
+      *to++ = c;
+  }
+  if (to)
+    *to = 0;
+  return *s ? s + 1 : s;
+}
+
+const char *
+mi_value(const char *s, const char *end, const char *name)
+{
+  size_t len = strlen(name);
+  int start = 1;                /* at the start of a name */
+
+  while (s && *s && (!end || s < end))
+  {
+    if (*s == '"')
+    {
+      s = mi_cstring(s, NULL);
+      start = 0;
+      continue;
+    }
+    if (start && strncmp(s, name, len) == 0 && s[len] == '=')
+      return s + len + 1;
+    start = *s == ',' || *s == '{' || *s == '[';
+    s++;
+  }
+  return NULL;
+}
+
+char *
+mi_string(const char *s, const char *end, const char *name)
+{
+  char *result;
+
+  s = mi_value(s, end, name);
+  if (!s || *s != '"')
+    return NULL;
+  mi_cstring(s, &result);
+  return result;
+}
+
+const char *
+mi_tuple(const char *s, const char **end)
+{
+  const char *start;
+  int depth = 0;
+
+  while (s && *s && *s != '{' && *s != ']')
+    s = *s == '"' ? mi_cstring(s, NULL) : s + 1;
+  if (!s || *s != '{')
+    return NULL;
+  start = s;
+  while (*s)
+  {
+    if (*s == '"')
+    {
+      s = mi_cstring(s, NULL);
+      continue;
+    }
+    if (*s == '{' || *s == '[')
+      depth++;
+    else if ((*s == '}' || *s == ']') && --depth == 0)
+    {
+      *end = s + 1;
+      return start;
+    }
+    s++;
+  }
+  return NULL;
+}
+
+static unsigned long
+mi_number(const char *s, const char *end, const char *name, int base)
+{
+  char *val = mi_string(s, end, name);
+  unsigned long ret = val ? strtoul(val, NULL, base) : 0;
+
+  free(val);
+  return ret;
+}
+
+/* -------------------------- the GDB process --------------------------- */
+
+static int gdb_fd = -1;
+static pid_t gdb_pid = 0;
+static int inferior = 0;        /* pid of the debugged program */
+static char *version_text = NULL;
+
+static char rbuf[4096];
+static int rpos = 0, rlen = 0;
+static textbuf line_buf;        /* the last line read */
+static textbuf result_buf;      /* the last result record, without the ^ */
+static textbuf stop_buf;        /* the *stopped record, empty if none */
+static int running;
+
+int
+_inferior_pid()
+{
+  return inferior;
+}
+
+static void
+gdb_died()
+{
+  if (gdb_fd >= 0)
+    close(gdb_fd);
+  gdb_fd = -1;
+  rpos = rlen = 0;
+  inferior = 0;
+  running = 0;
+  if (gdb_pid > 0)
+  {
+    kill(gdb_pid, SIGKILL);
+    waitpid(gdb_pid, NULL, 0);
+  }
+  gdb_pid = 0;
+  _progname = NULL;
+}
+
+/* Ctrl-C while the program runs: stop the program, not the IDE */
+static void
+interrupt_inferior(int sig __attribute__ ((unused)))
+{
+  int save = errno;
+
+  if (inferior > 0)
+    kill(inferior, SIGINT);
+  errno = save;
+}
+
+static int
+read_line()
+{
+  line_buf.len = 0;
+  for (;;)
+  {
+    char *nl;
+    int n;
+
+    if (rpos >= rlen)
+    {
+      rpos = 0;
+      do
+        rlen = read(gdb_fd, rbuf, sizeof(rbuf));
+      while (rlen < 0 && errno == EINTR);
+      if (rlen <= 0)
+      {
+        rlen = 0;
+        gdb_died();
+        return 0;
+      }
+    }
+    nl = (char *) memchr(rbuf + rpos, '\n', rlen - rpos);
+    n = nl ? nl - (rbuf + rpos) : rlen - rpos;
+    tb_add(&line_buf, rbuf + rpos, n);
+    rpos += n;
+    if (nl)
+    {
+      rpos++;
+      if (line_buf.len && line_buf.text[line_buf.len - 1] == '\r')
+        line_buf.text[--line_buf.len] = 0;
+      return 1;
+    }
+  }
+}
+
+static int
+send_line(const char *s)
+{
+  size_t len = strlen(s);
+
+  while (len > 0)
+  {
+    ssize_t n = send(gdb_fd, s, len, MSG_NOSIGNAL);
+
+    if (n < 0 && errno == EINTR)
+      continue;
+    if (n <= 0)
+    {
+      gdb_died();
+      return 0;
+    }
+    s += n;
+    len -= n;
+  }
+  return 1;
+}
+
+static void
+note_breakpoint(const char *rec, int created)
+{
+  char *num = mi_string(rec, NULL, "number");
+  char *addr = mi_string(rec, NULL, "addr");
+  const char *p = rec;
+  unsigned long address = 0;
+
+  /* a breakpoint with several locations has the addresses in a list */
+  if (addr && strncmp(addr, "0x", 2) != 0)
+  {
+    const char *e;
+
+    p = mi_value(rec, NULL, "locations");
+    if (!p)                     /* older versions of MI */
+    {
+      p = mi_tuple(rec, &e);
+      p = p ? e : rec;
+    }
+    free(addr);
+    addr = mi_string(p, NULL, "addr");
+  }
+  if (addr)
+    address = strtoul(addr, NULL, 16);
+  if (num && !created)
+    UpdateBreakAddress(atoi(num), address);
+  else if (num)
+  {
+    char *loc = mi_string(rec, NULL, "original-location");
+    char *colon = loc ? strrchr(loc, ':') : NULL;
+
+    breakpoint_created = 1;
+    last_breakpoint_number = atoi(num);
+    last_breakpoint_address = address;
+    last_breakpoint_line = mi_number(p, NULL, "line", 10);
+    free(last_breakpoint_file);
+    last_breakpoint_file = mi_string(p, NULL, "file");
+    /* GDB moves the breakpoint if there is no code for the line */
+    invalid_line = colon && isdigit((unsigned char) colon[1]) &&
+      atoi(colon + 1) != last_breakpoint_line;
+    free(loc);
+  }
+  free(num);
+  free(addr);
+}
+
+/* Reads up to the next prompt. Returns 0 if GDB is gone */
+static int
+read_until_prompt()
+{
+  for (;;)
+  {
+    char *l;
+
+    if (!read_line())
+      return 0;
+    l = line_buf.text;
+    if (strncmp(l, "(gdb)", 5) == 0)
+      return 1;
+    switch (*l)
+    {
+      case '~':
+      case '&':
+        {
+          char *text;
+
+          mi_cstring(l + 1, &text);
+          if (*l == '~')
+          {
+            tb_add(&out_buf, text, strlen(text));
+            gdb_output_buffer = out_buf.text;
+          }
+          else
+          {
+            tb_add(&err_buf, text, strlen(text));
+            gdb_error_buffer = err_buf.text;
+          }
+          free(text);
+        }
+        break;
+      case '^':
+        result_buf.len = 0;
+        tb_add(&result_buf, l + 1, line_buf.len - 1);
+        running = strncmp(l, "^running", 8) == 0;
+        break;
+      case '*':
+        if (strncmp(l, "*stopped", 8) == 0)
+        {
+          stop_buf.len = 0;
+          tb_add(&stop_buf, l + 1, line_buf.len - 1);
+          running = 0;
+        }
+        break;
+      case '=':
+        if (strncmp(l, "=breakpoint-created", 19) == 0)
+          note_breakpoint(l, 1);
+        else if (strncmp(l, "=breakpoint-modified", 20) == 0)
+          note_breakpoint(l, 0);
+        else if (strncmp(l, "=thread-group-started", 21) == 0)
+          inferior = mi_number(l, NULL, "pid", 10);
+        else if (strncmp(l, "=thread-group-exited", 20) == 0)
+          inferior = 0;
+        break;
+    }
+  }
+}
+
+/* Sends the line and waits for the result and, if the program was started,
+   until it stops */
+static int
+execute(const char *command)
+{
+  struct sigaction sa, old_int, old_quit;
+  int ok, changed = 0;
+
+  running = 0;
+  result_buf.len = stop_buf.len = 0;
+  tb_add(&result_buf, "", 0);
+  tb_add(&stop_buf, "", 0);
+  ok = send_line(command) && send_line("\n") && read_until_prompt();
+  if (ok && running)
+  {
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = interrupt_inferior;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGINT, &sa, &old_int);
+    sigaction(SIGQUIT, &sa, &old_quit);
+    changed = 1;
+  }
+  while (ok && running)
+    ok = read_until_prompt();
+  if (changed)
+  {
+    sigaction(SIGINT, &old_int, NULL);
+    sigaction(SIGQUIT, &old_quit, NULL);
+  }
+  return ok;
+}
+
+const char *
+mi_command(const char *fmt, ...)
+{
+  va_list va;
+  char *cmd;
+  int n;
+
+  if (!start_gdb())
+    return NULL;
+  va_start(va, fmt);
+  n = vasprintf(&cmd, fmt, va);
+  va_end(va);
+  if (n < 0)
+    return NULL;
+  n = execute(cmd);
+  free(cmd);
+  if (!n || strncmp(result_buf.text, "done", 4) != 0)
+    return NULL;
+  return result_buf.text;
+}
+
+/* Wraps a console command. It must be one line */
+static char *
+console_command(const char *command)
+{
+  char *ret = (char *) malloc(strlen(command) * 2 + 40), *to;
+
+  strcpy(ret, "-interpreter-exec console \"");
+  to = ret + strlen(ret);
+  for (; *command; command++)
+  {
+    if (*command == '"' || *command == '\\')
+      *to++ = '\\';
+    *to++ = *command == '\n' ? ' ' : *command;
+  }
+  strcpy(to, "\"");
+  return ret;
+}
+
+/* These are changed for GDB, the debugged program gets the original ones:
+   the messages must be in English to be understood, the shell is used by
+   GDB to start the program and the others are set by GDB */
+static const char *const changed_env[] =
+  { "LANGUAGE", "SHELL", "LINES", "COLUMNS" };
+
+int
+start_gdb()
+{
+  static const char *const setup[] = {
+    "set confirm off", "set width 0", "set height 0", "set pagination off",
+    "set debuginfod enabled off", "set print null-stop", "set print vtbl on",
+    "set unwindonsignal on", "set breakpoint pending off",
+    "set disassemble-next-line off", "set style enabled off"
+  };
+  int fds[2];
+  unsigned i;
+
+  if (gdb_fd >= 0)
+    return 1;
+  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) != 0)
+    return 0;
+  gdb_pid = fork();
+  if (gdb_pid < 0)
+  {
+    close(fds[0]);
+    close(fds[1]);
+    gdb_pid = 0;
+    return 0;
+  }
+  if (gdb_pid == 0)
+  {
+    const char *gdb = getenv("RHIDE_GDB");
+
+    /* its own session: Ctrl-C and the terminal are for the program */
+    setsid();
+    signal(SIGINT, SIG_DFL);
+    signal(SIGQUIT, SIG_DFL);
+    signal(SIGTSTP, SIG_DFL);
+    signal(SIGTTOU, SIG_DFL);
+    signal(SIGWINCH, SIG_DFL);
+    dup2(fds[1], 0);
+    dup2(fds[1], 1);
+    if (!freopen("/dev/null", "w", stderr))
+      _exit(127);
+    setenv("LANGUAGE", "en", 1);
+    setenv("SHELL", "/bin/sh", 1);
+    if (!gdb || !*gdb)
+      gdb = "gdb";
+    execlp(gdb, gdb, "--interpreter=mi2", "-nx", "-q", (char *) NULL);
+    _exit(127);
+  }
+  close(fds[1]);
+  gdb_fd = fds[0];
+  if (!read_until_prompt())
+    return 0;
+  for (i = 0; i < sizeof(setup) / sizeof(setup[0]); i++)
+  {
+    char *c = console_command(setup[i]);
+
+    if (!execute(c))
+    {
+      free(c);
+      return 0;
+    }
+    free(c);
+  }
+  for (i = 0; i < sizeof(changed_env) / sizeof(changed_env[0]); i++)
+  {
+    const char *val = getenv(changed_env[i]);
+    char *c, *cmd;
+
+    if (asprintf(&cmd, val ? "set environment %s %s" : "unset environment %s",
+                 changed_env[i], val) < 0)
+      continue;
+    c = console_command(cmd);
+    free(cmd);
+    execute(c);
+    free(c);
+  }
+  reset_gdb_output();
+  reset_gdb_error();
+  return gdb_fd >= 0;
+}
+
+const char *
+gdb_version()
+{
+  if (!version_text)
+  {
+    char *nl;
+
+    if (!start_gdb())
+      return "GDB (not found)";
+    Command("show version", 0);
+    nl = strchr(gdb_output_buffer, '\n');
+    version_text = strndup(gdb_output_buffer,
+                           nl ? nl - gdb_output_buffer : 60);
+  }
+  return version_text;
+}
+
+/* ------------------------- running the program ------------------------ */
+
+static char *program_args = NULL;
+
+/* The program uses the terminal (or the files) of the IDE. The redirections
+   given by the user are after ours, so they are the ones used */
+static void
+send_arguments()
+{
+  static const char *const op[3] = { "<", ">>", "2>>" };
+  textbuf t = { NULL, 0, 0 };
+  char *c;
+  int fd;
+
+  tb_add(&t, "set args", 8);
+  for (fd = 0; fd < 3; fd++)
+  {
+    char link[40], name[4096], *p;
+    int len;
+
+    sprintf(link, "/proc/self/fd/%d", fd);
+    len = readlink(link, name, sizeof(name) - 1);
+    if (len <= 0)
+      continue;
+    name[len] = 0;
+    if (*name != '/')           /* pipe:[...] */
+      strcpy(name, "/dev/null");
+    tb_add(&t, " ", 1);
+    tb_add(&t, op[fd], strlen(op[fd]));
+    tb_add(&t, "'", 1);
+    for (p = name; *p; p++)
+      if (*p == '\'')
+        tb_add(&t, "'\\''", 4);
+      else
+        tb_add(&t, p, 1);
+    tb_add(&t, "'", 1);
+  }
+  if (program_args)
+    tb_add(&t, program_args, strlen(program_args));
+  c = console_command(t.text);
+  execute(c);
+  free(c);
+  free(t.text);
+}
+
+static void
+show_stop_position(int by_signal)
+{
+  char *file = NULL, *fullname = NULL;
+  int line = 0;
+  const char *frame = mi_value(stop_buf.text, NULL, "frame");
+
+  if (frame)
+  {
+    stop_pc = mi_number(frame, NULL, "addr", 16);
+    file = mi_string(frame, NULL, "file");
+    fullname = mi_string(frame, NULL, "fullname");
+    line = mi_number(frame, NULL, "line", 10);
+  }
+  if (by_signal && (!fullname || access(fullname, R_OK) != 0))
+  {
+    /* stopped inside of a library: show who has called it */
+    const char *s = mi_command("-stack-list-frames 0 50"), *e;
+    char *found = NULL;
+
+    for (s = mi_value(s, NULL, "stack"); (s = mi_tuple(s, &e)); s = e)
+    {
+      char *full = mi_string(s, e, "fullname");
+
+      if (full && access(full, R_OK) == 0)
+      {
+        free(file);
+        free(fullname);
+        file = mi_string(s, e, "file");
+        fullname = full;
+        line = mi_number(s, e, "line", 10);
+        found = mi_string(s, e, "level");
+        break;
+      }
+      free(full);
+    }
+    if (found)
+    {
+      mi_command("-stack-select-frame %s", found);
+      free(found);
+    }
+  }
+  _select_source_line(file, line, NULL, fullname);
+  free(file);
+  free(fullname);
+}
+
+static void
+program_stopped()
+{
+  char *reason = mi_string(stop_buf.text, NULL, "reason");
+  char *name = mi_string(stop_buf.text, NULL, "signal-name");
+  char *meaning = mi_string(stop_buf.text, NULL, "signal-meaning");
+
+  if (!reason)
+    reason = strdup("");
+  if (strncmp(reason, "exited", 6) != 0)
+  {
+    int by_signal = strcmp(reason, "signal-received") == 0;
+
+    init_started();
+    ShowDebuggerScreen();
+    if (by_signal)
+    {
+      char text[200];
+
+      snprintf(text, sizeof(text), "%s, %s", name ? name : "?",
+               meaning ? meaning : "");
+      _UserWarning(WARN_SIGNALED, text);
+      force_disassembler_window = 1;
+    }
+    if (!reset_command)
+      show_stop_position(by_signal);
+  }
+  else
+  {
+    int code = mi_number(stop_buf.text, NULL, "exit-code", 8);
+
+    inferior = 0;
+    ShowDebuggerScreen();
+    DeleteBreakPoints();
+    if (strcmp(reason, "exited-signalled") == 0)
+    {
+      char text[200];
+
+      snprintf(text, sizeof(text), "%s, %s", name ? name : "?",
+               meaning ? meaning : "");
+      _UserWarning(WARN_SIGNALED, text);
+      clear_started();
+      __BreakSession();
+    }
+    else
+      __EndSession(code);
+  }
+  free(reason);
+  free(name);
+  free(meaning);
+}
+
+/* After the end of main there is only the startup code of the C library */
+static int
+in_startup_code()
+{
+  char *reason = mi_string(stop_buf.text, NULL, "reason");
+  char *func = mi_string(stop_buf.text, NULL, "func");
+  int ret = reason && func &&
+    (strcmp(reason, "end-stepping-range") == 0 ||
+     strcmp(reason, "function-finished") == 0) &&
+    strncmp(func, "__libc_start", 12) == 0;
+
+  free(reason);
+  free(func);
+  return ret;
+}
+
+static void
+gdb_failed()
+{
+  /* GDB is gone, and the program with it */
+  ShowDebuggerScreen();
+  DeleteBreakPoints();
+  clear_started();
+  __BreakSession();
+}
+
+void
+handle_gdb_command(const char *command)
+{
+  static int is_step;
+  char *c;
+  int had_program = inferior;
+
+  breakpoint_created = 0;
+  invalid_line = 0;
+  if (!start_gdb())
+    return;
+  if (strncmp(command, "set args", 8) == 0)
+  {
+    free(program_args);
+    program_args = strdup(command + 8);
+    return;
+  }
+  if (strcmp(command, "run") == 0)
+  {
+    send_arguments();
+    reset_gdb_output();
+  }
+  is_step = !strncmp(command, "step", 4) || !strncmp(command, "next", 4) ||
+    !strcmp(command, "finish");
+  if (is_step || !strcmp(command, "continue"))
+    ShowUserScreen();
+  c = console_command(command);
+  if (!execute(c))
+  {
+    free(c);
+    if (had_program)
+      gdb_failed();
+    return;
+  }
+  free(c);
+  if (is_step && stop_buf.len && in_startup_code())
+  {
+    if (!execute("-exec-continue"))
+    {
+      gdb_failed();
+      return;
+    }
+  }
+  if (stop_buf.len)
+    program_stopped();
+  else if (!inferior && (had_program || !strcmp(command, "run")) &&
+           strcmp(command, "kill") != 0)
+  {
+    /* it could not be started */
+    ShowDebuggerScreen();
+    if (*gdb_error_buffer)
+      _UserWarning(WARN_GDB_MESSAGE, gdb_error_buffer);
+    DeleteBreakPoints();
+    clear_started();
+    __BreakSession();
+  }
+}
+
+/* ------------------------------- memory ------------------------------- */
+
+#define CHUNK 4096
+
+int
+target_read_memory(unsigned long addr, char *mem, int len)
+{
+  while (len > 0)
+  {
+    int n = len > CHUNK ? CHUNK : len, i;
+    const char *r = mi_command("-data-read-memory-bytes 0x%lx %d", addr, n);
+    char *hex = r ? mi_string(r, NULL, "contents") : NULL;
+
+    if (!hex || (int) strlen(hex) < 2 * n)
+    {
+      free(hex);
+      return 1;
+    }
+    for (i = 0; i < n; i++)
+    {
+      unsigned v;
+
+      sscanf(hex + 2 * i, "%2x", &v);
+      mem[i] = v;
+    }
+    free(hex);
+    addr += n;
+    mem += n;
+    len -= n;
+  }
+  return 0;
+}
+
+int
+target_write_memory(unsigned long addr, char *mem, int len)
+{
+  char hex[2 * CHUNK + 1];
+
+  while (len > 0)
+  {
+    int n = len > CHUNK ? CHUNK : len, i;
+
+    for (i = 0; i < n; i++)
+      sprintf(hex + 2 * i, "%02x", (unsigned char) mem[i]);
+    if (!mi_command("-data-write-memory-bytes 0x%lx %s", addr, hex))
+      return 1;
+    addr += n;
+    mem += n;
+    len -= n;
+  }
+  return 0;
+}
+
+/* ------------------------------- others ------------------------------- */
 
 char *
 SourceForMain(int *line, char **dirname)
 {
-  struct symbol *sym;
-  struct symtab *symtab;
+  static char *file = NULL;
+  char command[300];
+  const char *r;
 
   *dirname = NULL;
-
   *line = 0;
-  sym = lookup_symbol(_GetMainFunction(), NULL, VAR_NAMESPACE, NULL, &symtab);
-  if (!sym)
-  {
-    struct minimal_symbol *msymbol =
-      lookup_minimal_symbol(_GetMainFunction(), NULL, NULL);
-
-    if (msymbol)
-      *line = SYMBOL_VALUE_ADDRESS(msymbol);
+  free(file);
+  file = NULL;
+  snprintf(command, sizeof(command), "info line %s", _GetMainFunction());
+  Command(command, 0);
+  if (sscanf(gdb_output_buffer, "Line %d of ", line) != 1)
     return NULL;
-  }
-  if (!symtab || !symtab->filename)
-  {
-    *line = BLOCK_START(SYMBOL_BLOCK_VALUE(sym));
-    return NULL;
-  }
-  if (symtab->linetable)
-  {
-    int i;
-
-    for (i = 0; i < symtab->linetable->nitems; i++)
-    {
-      if (symtab->linetable->item[i].pc
-          == BLOCK_START(SYMBOL_BLOCK_VALUE(sym)))
-      {
-        *line = symtab->linetable->item[i].line;
-        break;
-      }
-    }
-  }
-  else
-    *line = 0;
-  *dirname = symtab->dirname;
-  return symtab->filename;
+  snprintf(command, sizeof(command), "list %s", _GetMainFunction());
+  Command(command, 0);
+  r = mi_command("-file-list-exec-source-file");
+  if (r)
+    file = mi_string(r, NULL, "fullname");
+  return file;
 }
 
 void
@@ -581,38 +978,33 @@ void
 __EndSession(int exit_code)
 {
   clear_started();
-#ifdef __DJGPP__
-  clear_inferior();
-#endif
   _EndSession(exit_code);
 }
+
+/* The program can change the terminal modes, keep them while the IDE uses
+   the terminal */
+static struct termios program_modes;
+static int have_program_modes = 0;
 
 void
 ShowDebuggerScreen()
 {
-  DEBUG("|DebuggerScreen|");
   if (user_screen_shown)
   {
-    _DebuggerScreen();
+    have_program_modes = inferior && tcgetattr(0, &program_modes) == 0;
     user_screen_shown = 0;
+    _DebuggerScreen();
   }
 }
 
 void
 ShowUserScreen()
 {
-  DEBUG("|UserScreen|");
-  if (switch_to_user)
+  if (switch_to_user && !user_screen_shown)
   {
-    if (!user_screen_shown)
-      _UserScreen();
+    _UserScreen();
+    if (have_program_modes && inferior)
+      tcsetattr(0, TCSADRAIN, &program_modes);
     user_screen_shown = 1;
   }
 }
-
-const char *gdb_version()
-{
-  return version;
-}
-
-

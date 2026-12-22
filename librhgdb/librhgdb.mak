@@ -20,7 +20,7 @@ vpath %.ii $(vpath_src)
 vpath %.m $(vpath_src)
 vpath %.asm $(vpath_src)
 vpath %.nsm $(vpath_src)
-vpath_header=$(RHIDESRC)/librhgdb/include ../libgdb
+vpath_header=$(RHIDESRC)/librhgdb/include
 vpath %.h $(vpath_header)
 vpath %.hpp $(vpath_header)
 vpath %.ha $(vpath_header)
@@ -36,7 +36,7 @@ RHIDE_OS_:=$(patsubst CYGWIN%,CYGWIN,$(shell uname))
 endif
 endif
 
-INCLUDE_DIRS=$(RHIDESRC)/librhgdb/include ../libgdb
+INCLUDE_DIRS=$(RHIDESRC)/librhgdb/include
 LIB_DIRS=
 C_DEBUG_FLAGS=-g
 C_OPT_FLAGS=-O2
@@ -47,16 +47,16 @@ C_P_LANG_FLAGS=
 C_FPC_LANG_FLAGS=
 C_F_LANG_FLAGS=
 C_ADA_LANG_FLAGS=
-LIBS=gdb bfd opcodes iberty readline
+LIBS=    
 LD_EXTRA_FLAGS=
-C_EXTRA_FLAGS=-U__GNUC_MINOR__
+C_EXTRA_FLAGS=
 LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\
 	$<)___%,$(LOCAL_OPTIONS))))
 
-OBJFILES=annotate.o breakpoi.o defaults.o dis.o frame.o gdbcontr.o\
-	gdbinter.o listfunc.o regs.o symify.o watches.o
-ALL_OBJFILES=annotate.o breakpoi.o defaults.o dis.o frame.o gdbcontr.o\
-	gdbinter.o listfunc.o regs.o symify.o watches.o
+OBJFILES=breakpoi.o defaults.o dis.o frame.o gdbcontr.o gdbinter.o\
+	listfunc.o regs.o symify.o watches.o
+ALL_OBJFILES=breakpoi.o defaults.o dis.o frame.o gdbcontr.o gdbinter.o\
+	listfunc.o regs.o symify.o watches.o
 LIBRARIES=
 SOURCE_NAME=$<
 OUTFILE=$@
@@ -67,8 +67,8 @@ SRC_DIRS=$(RHIDESRC)/librhgdb
 WUC=
 EDITORS=
 MAIN_TARGET=librhgdb.a
-PROJECT_ITEMS=annotate.c breakpoi.c defaults.c dis.c frame.c gdbcontr.c\
-	gdbinter.c listfunc.c regs.c symify.c watchdog.c watches.c
+PROJECT_ITEMS=breakpoi.c defaults.c dis.c frame.c gdbcontr.c gdbinter.c\
+	listfunc.c regs.c symify.c watchdog.c watches.c
 DEFAULT_MASK=*
 RHIDE_BIN_DIR=/usr/local/obj/rhide_root
 PASCAL_TYPE=GPC
@@ -359,47 +359,44 @@ include rhide.env
 all::
 clean::
 	rm -f $(CLEAN_FILES)
-DEPS_0= annotate.o breakpoi.o defaults.o dis.o frame.o gdbcontr.o\
-	gdbinter.o listfunc.o regs.o symify.o watchdog.o watches.o 
+DEPS_0= breakpoi.o defaults.o dis.o frame.o gdbcontr.o gdbinter.o\
+	listfunc.o regs.o symify.o watchdog.o watches.o 
 NO_LINK=watchdog.o 
 LINK_FILES=$(filter-out $(NO_LINK),$(DEPS_0))
 librhgdb.a:: $(DEPS_0)
 	$(RHIDE_COMPILE_ARCHIVE)
-DEPS_1=annotate.c libgdbrh.h rhgdbint.h
-annotate.o:: $(DEPS_1)
+DEPS_1=breakpoi.c librhgdb.h rhgdbint.h
+breakpoi.o:: $(DEPS_1)
 	$(RHIDE_COMPILE.c.o)
-DEPS_2=breakpoi.c libgdbrh.h librhgdb.h rhgdbint.h
-breakpoi.o:: $(DEPS_2)
+DEPS_2=defaults.c librhgdb.h
+defaults.o:: $(DEPS_2)
 	$(RHIDE_COMPILE.c.o)
-DEPS_3=defaults.c librhgdb.h
-defaults.o:: $(DEPS_3)
+DEPS_3=dis.c librhgdb.h rhgdbint.h
+dis.o:: $(DEPS_3)
 	$(RHIDE_COMPILE.c.o)
-DEPS_4=dis.c libgdbrh.h librhgdb.h rhgdbint.h
-dis.o:: $(DEPS_4)
+DEPS_4=frame.c librhgdb.h rhgdbint.h
+frame.o:: $(DEPS_4)
 	$(RHIDE_COMPILE.c.o)
-DEPS_5=frame.c libgdbrh.h librhgdb.h rhgdbint.h
-frame.o:: $(DEPS_5)
+DEPS_5=gdbcontr.c librhgdb.h rhgdbint.h
+gdbcontr.o:: $(DEPS_5)
 	$(RHIDE_COMPILE.c.o)
-DEPS_6=gdbcontr.c libgdbrh.h librhgdb.h rhgdbint.h
-gdbcontr.o:: $(DEPS_6)
+DEPS_6=gdbinter.c librhgdb.h rhgdbint.h
+gdbinter.o:: $(DEPS_6)
 	$(RHIDE_COMPILE.c.o)
-DEPS_7=gdbinter.c libgdbrh.h librhgdb.h rhgdbint.h
-gdbinter.o:: $(DEPS_7)
+DEPS_7=listfunc.c librhgdb.h rhgdbint.h
+listfunc.o:: $(DEPS_7)
 	$(RHIDE_COMPILE.c.o)
-DEPS_8=listfunc.c libgdbrh.h librhgdb.h rhgdbint.h
-listfunc.o:: $(DEPS_8)
+DEPS_8=regs.c librhgdb.h rhgdbint.h
+regs.o:: $(DEPS_8)
 	$(RHIDE_COMPILE.c.o)
-DEPS_9=regs.c libgdbrh.h librhgdb.h rhgdbint.h
-regs.o:: $(DEPS_9)
+DEPS_9=symify.c librhgdb.h
+symify.o:: $(DEPS_9)
 	$(RHIDE_COMPILE.c.o)
-DEPS_10=symify.c libgdbrh.h librhgdb.h
-symify.o:: $(DEPS_10)
+DEPS_10=watchdog.c
+watchdog.o:: $(DEPS_10)
 	$(RHIDE_COMPILE.c.o)
-DEPS_11=watchdog.c
-watchdog.o:: $(DEPS_11)
-	$(RHIDE_COMPILE.c.o)
-DEPS_12=watches.c libgdbrh.h librhgdb.h rhgdbint.h
-watches.o:: $(DEPS_12)
+DEPS_11=watches.c librhgdb.h rhgdbint.h
+watches.o:: $(DEPS_11)
 	$(RHIDE_COMPILE.c.o)
 all:: librhgdb.a
 
