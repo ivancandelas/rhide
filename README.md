@@ -42,6 +42,8 @@ Salvador E. Tropea:
 * Works in the Linux text console with UTF-8, not only in terminal emulators.
 * Understands the messages of current GCC versions (`file:line:column:`, notes,
   source context). Before, any warning was taken as an error.
+* The Spanish translation is complete for Linux. The twelve translations also work
+  when running from `build/`.
 * Correct program exit codes and memory display, screen redraw after running a
   program, terminal colors restored on exit, safe parallel `make`.
 

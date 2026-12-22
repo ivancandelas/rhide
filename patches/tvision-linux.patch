@@ -578,10 +578,10 @@ index 225a2e1..c1b3aa9 100644
   // Just to avoid using the magics, look in codepage.cc for more information
 diff --git a/tvision/include/tv/unix/utf8.h b/tvision/include/tv/unix/utf8.h
 new file mode 100644
-index 0000000..b369002
+index 0000000..6116649
 --- /dev/null
 +++ b/tvision/include/tv/unix/utf8.h
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,77 @@
 +/* Helpers to talk to UTF-8 terminals.
 +   Added for the RHIDE Linux x86_64 port, 2026. GPL, see copying.
 +   Turbo Vision keeps 8 bits characters internally, here we convert them
@@ -628,12 +628,30 @@ index 0000000..b369002
 + return 3;
 +}
 +
++static inline int TVIsOneColumn(unsigned u)
++{
++ if (u>0xFFFF)
++    return 0;
++ if (u>=0xE000 && u<0xF900) // Private area, see below
++    return 1;
++ // If the locale isn't installed wcwidth only knows ASCII
++ static int useLocale=-1;
++ if (useLocale==-1)
++    useLocale=wcwidth(0x2500)==1;
++ if (useLocale)
++    return wcwidth(u)==1;
++ return !((u<0x370) || (u>=0x1100 && u<0x1160) || (u>=0x200B && u<0x2010) ||
++          (u>=0x20D0 && u<0x2100) || (u>=0x2E80 && u<0xA4D0) ||
++          (u>=0xAC00 && u<0xD7A4) || (u>=0xF900 && u<0xFB00) ||
++          (u>=0xFE00 && u<0xFE70) || (u>=0xFF00 && u<0xFF61));
++}
++
 +// Same but for a character in the application code page
 +static inline int TVPutCharUTF8(char *p, uchar code)
 +{
 + unsigned u=TVCodePage::ByteToUni(code);
 + // Only the characters that use one column can be shown
-+ if (u>=0x300 && (u>0xFFFF || (u<0xE000 && wcwidth(u)!=1)))
++ if (u>=0x300 && !TVIsOneColumn(u))
 +    u='?';
 + // Internal codes without Unicode are mapped to the private area
 + if (u<32 || u==127 || (u>=0xE000 && u<0xF900) || u==0xFFFF)

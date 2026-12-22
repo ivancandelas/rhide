@@ -111,6 +111,14 @@ done
 say "building RHIDE"
 run make.log make $jobs
 ln -sf idegc.exe rhide
+# translations, so they also work without installing
+if command -v msgfmt > /dev/null; then
+  for l in ../po/*.po; do
+    d=locale/$(basename "$l" .po)/LC_MESSAGES
+    mkdir -p "$d" && msgfmt -o "$d/rhide.mo" "$l" 2> /dev/null ||
+      echo "could not build the translation $l"
+  done
+fi
 echo "Done: $PWD/rhide"
 command -v gdb > /dev/null ||
   echo "gdb not found: RHIDE works, but without it you can not debug"

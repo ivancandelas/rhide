@@ -879,6 +879,9 @@ About()
   TDialog *dialog;
   TStaticText *text;
   char buffer[1000];
+  // Without a translation there is nobody to mention
+  const char *translator = _("Nobody");
+  int translated = strcmp(translator, "Nobody") != 0;
 
   dialog = new TDialog(TRect(0, 0, 60, 20), _("About RHIDE"));
   dialog->options |= ofCentered;
@@ -888,10 +891,10 @@ About()
           "\003%s\n"
           "\003%s\n\003\n"
           "\003%s, %d-%d\n"
-          "\003Linux x86_64 fork: (C) 2026 Ivan Candelas\n"
+          "\003%s\n"
           "\003\n%s%s\n"
-          "%s%s\n"
-          "%s%s\n"
+          "%s%s%s"
+          "%s%s%s"
           "Editor  : %s\n"
 #ifdef INTERNAL_DEBUGGER
           "Debugger: %s\n"
@@ -909,9 +912,12 @@ About()
 #endif
           _("Copyright (C) by Robert H”hne"),
           1996, 2002,
+          _("Linux x86_64 fork: (C) 2026 Ivan Candelas"),
           _("Language: "), _("English"),
-          _("Translated by: "), _("Nobody"),
-          _("last updated: "), _("1998-11-29")
+          translated ? _("Translated by: ") : "",
+          translated ? translator : "", translated ? "\n" : "",
+          translated ? _("last updated: ") : "",
+          translated ? _("1998-11-29") : "", translated ? "\n" : ""
           ,TCEDITOR_VERSION_STR
 #ifdef INTERNAL_DEBUGGER
           , gdb_version()
@@ -2469,6 +2475,8 @@ $(strip $(RHIDE_CONFIG_DIRS) $(INFOPATH) $(RHIDE_BIN_DIR)/../share/info /usr/sha
                ",",
                locale_dir, " ",
                "$(RHIDE_BIN_DIR)/../share/locale "
+               // running from the build directory, see build-linux.sh
+               "$(RHIDE_BIN_DIR)/locale "
                "/usr/local/share/locale ",
                "/usr/share/locale",
                "),$(wildcard $(file))))))", NULL);

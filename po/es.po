@@ -9,7 +9,7 @@ msgstr "Project-Id-Version: RHIDE 1.5\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 msgid  "Writing Makefile : %s\n"
-msgstr ""
+msgstr "Escribiendo el Makefile: %s\n"
 
 msgid  "-o needs an argument\n"
 msgstr "-o necesita un argumento\n"
@@ -18,7 +18,7 @@ msgid  "a projectfile must be given\n"
 msgstr "debe indicarse un proyecto\n"
 
 msgid  "-o and -r are not allowed together"
-msgstr ""
+msgstr "-o y -r no pueden usarse juntas"
 
 msgid  "error reading projectfile %s\n"
 msgstr "error al leer el proyecto: %s\n"
@@ -156,10 +156,10 @@ msgid  "executing: "
 msgstr "ejecutando: "
 
 msgid  "Output to stderr:"
-msgstr ""
+msgstr "Salida por stderr:"
 
 msgid  "Output to stdout:"
-msgstr ""
+msgstr "Salida por stdout:"
 
 msgid  "No project"
 msgstr "Sin proyecto"
@@ -290,10 +290,10 @@ msgid  "save all opened editors to disk (if modified)"
 msgstr "graba todas las ventanas modificadas"
 
 msgid  "konfigure your print settings"
-msgstr ""
+msgstr "Configura las opciones de impresi¢n"
 
 msgid  "print the current editor file"
-msgstr ""
+msgstr "Imprime el archivo del editor actual"
 
 msgid  "switch to DOS (call of %COMSPEC%, return with EXIT)"
 msgstr "sale a DOS (llama a %COMSPEC%, retorna con EXIT)"
@@ -329,31 +329,31 @@ msgid  "delete the selected text "
 msgstr "borra el texto seleccionado"
 
 msgid  "Submenu for handling with rectangular blocks"
-msgstr ""
+msgstr "Submen£ para trabajar con bloques rectangulares"
 
 msgid  "Start selecting rectangular block"
-msgstr ""
+msgstr "Comienza a seleccionar un bloque rectangular"
 
 msgid  "End selecting rectangular block"
-msgstr ""
+msgstr "Termina de seleccionar el bloque rectangular"
 
 msgid  "Hide selected rectangular block"
-msgstr ""
+msgstr "Oculta el bloque rectangular seleccionado"
 
 msgid  "Copy selected rectangular block"
-msgstr ""
+msgstr "Copia el bloque rectangular seleccionado"
 
 msgid  "Paste selected rectangular block"
-msgstr ""
+msgstr "Pega el bloque rectangular seleccionado"
 
 msgid  "Cut selected rectangular block"
-msgstr ""
+msgstr "Corta el bloque rectangular seleccionado"
 
 msgid  "Clear selected rectangular block"
-msgstr ""
+msgstr "Borra el bloque rectangular seleccionado"
 
 msgid  "Move selected rectangular block"
-msgstr ""
+msgstr "Mueve el bloque rectangular seleccionado"
 
 msgid  "Copy the selected text to the Windows clipboard"
 msgstr "Copia el texto seleccionado al portapapeles de Windows"
@@ -380,13 +380,13 @@ msgid  "Run the recorded macro"
 msgstr "Ejecuta las acciones grabadas en el macro"
 
 msgid  "choose a named macro"
-msgstr ""
+msgstr "Elige una macro por su nombre"
 
 msgid  "repeat the last macro"
-msgstr ""
+msgstr "Repite la £ltima macro"
 
 msgid  "write code for recorded macro"
-msgstr ""
+msgstr "Escribe el c¢digo de la macro grabada"
 
 msgid  "Check the speed of the editor"
 msgstr "Mide la velocidad del editor"
@@ -443,7 +443,7 @@ msgid  "Reset the debugged program"
 msgstr "Volver al estado inicial el programa que se esta depurando"
 
 msgid  "Execute until end of function"
-msgstr ""
+msgstr "Ejecuta hasta el final de la funci¢n"
 
 msgid  "Enter the name of the 'main'-function"
 msgstr "Ingrese el nombre de la funci¢n principal (main-function)"
@@ -479,7 +479,7 @@ msgid  "Add an expression to the watching list"
 msgstr "Agrega una expresi¢n al visor de expresiones"
 
 msgid  "Open an inspector window for an expression"
-msgstr ""
+msgstr "Abre una ventana para inspeccionar una expresi¢n"
 
 msgid  "Show/Modify the breakpoints"
 msgstr "Mostrar/Modificar los breakpoints (puntos de parada)"
@@ -494,10 +494,10 @@ msgid  "Show a list with all functions"
 msgstr "Mostrar una lista con todas las funciones"
 
 msgid  "Open a window with a memory dump"
-msgstr ""
+msgstr "Abre una ventana con un volcado de la memoria"
 
 msgid  "Open a window showing the dump of the stack"
-msgstr ""
+msgstr "Abre una ventana con un volcado de la pila"
 
 msgid  "Submenu for handling your projects"
 msgstr "Submen£ para el manejo de su proyecto"
@@ -603,19 +603,19 @@ msgid  "customize the colors of the IDE"
 msgstr "Ajusta los colores de RHIDE"
 
 msgid  "various options relating to the editor"
-msgstr ""
+msgstr "Varias opciones relacionadas con el editor"
 
 msgid  "Set the editor options"
 msgstr "Selecciona las opciones del editor"
 
 msgid  "Customize your key bindings"
-msgstr ""
+msgstr "Personaliza la asignaci¢n de teclas"
 
 msgid  "Define the meaning of the Alt-keys"
-msgstr ""
+msgstr "Define el significado de las teclas Alt"
 
 msgid  "Restore default key bindings"
-msgstr ""
+msgstr "Restaura la asignaci¢n original de teclas"
 
 msgid  "set basic options for the IDE"
 msgstr "ajusta las opciones b sicas"
@@ -693,10 +693,10 @@ msgid  "show the project window"
 msgstr "muestra la ventana del proyecto"
 
 msgid  "Opens the window with watches"
-msgstr ""
+msgstr "Abre el visor de expresiones"
 
 msgid  "show the message window"
-msgstr ""
+msgstr "Muestra la ventana de mensajes"
 
 msgid  "show the user screen"
 msgstr "muestra la pantalla generada por nuestro programa"
@@ -735,7 +735,7 @@ msgid  "Shows the last opened help"
 msgstr "Muestra la £ltima ayuda abierta"
 
 msgid  "How many closed windows should I remember"
-msgstr ""
+msgstr "Cu ntas ventanas cerradas se deben recordar"
 
 msgid  "%s has been modified! Reload it?"
 msgstr "­%s ha sido modificado! ¨Vuelvo a cargarlo?"
@@ -762,25 +762,25 @@ msgid  "for developing Linux apps"
 msgstr "para realizar aplicaciones en Linux"
 
 msgid  "Copyright (C) by Robert H”hne"
-msgstr ""
+msgstr "Copyright (C) por Robert H”hne"
 
 msgid  "Language: "
-msgstr ""
+msgstr "Idioma: "
 
 msgid  "English"
-msgstr ""
+msgstr "Espa¤ol"
 
 msgid  "Translated by: "
-msgstr ""
+msgstr "Traducido por: "
 
 msgid  "Nobody"
-msgstr ""
+msgstr "Salvador E. Tropea, Ivan Candelas"
 
 msgid  "last updated: "
-msgstr ""
+msgstr "actualizado: "
 
 msgid  "1998-11-29"
-msgstr ""
+msgstr "2026-12-22"
 
 msgid  "~O~K"
 msgstr "~O~k"
@@ -795,7 +795,7 @@ msgid  "Name of the main function"
 msgstr "Nombre de la funci¢n principal"
 
 msgid  "Expression to inspect"
-msgstr ""
+msgstr "Expresi¢n a inspeccionar"
 
 # End of header
 
@@ -839,7 +839,7 @@ msgid  "You can give here only a valid filename for a Pascal source file"
 msgstr "Ud. solo puede escribir el nombre de un archivo Pascal aqu¡"
 
 msgid  "or a TeX source file"
-msgstr ""
+msgstr "o un archivo fuente de TeX"
 
 msgid  "usage: %s [options] [project-file] [edit-file]\n"
 msgstr "Uso: %s [opciones] [archivo-de-proyecto] [archivo-a-editar]\n"
@@ -900,19 +900,19 @@ msgid  "            -C : Disable SIGINT handling\n"
 msgstr "            -C : Deshabilitar el manejo de SIGINT (Ctrl-C)\n"
 
 msgid  "            -T : Disable the DOS-box title feature\n"
-msgstr ""
+msgstr "            -T : No cambiar el t¡tulo de la ventana de DOS\n"
 
 msgid  "            -P : don`t remove temp files when exiting\n"
-msgstr ""
+msgstr "            -P : no borrar los archivos temporales al salir\n"
 
 msgid  "using %s as temp directory\n"
 msgstr "usando %s como directorio temporal\n"
 
 msgid  "warning: temporary file %s deleted\n"
-msgstr ""
+msgstr "advertencia: se borr¢ el archivo temporal %s\n"
 
 msgid  "This is %s. Copyright (c) 1996-2002 by Robert H”hne\n"
-msgstr ""
+msgstr "Esto es %s. Copyright (c) 1996-2002 por Robert H”hne\n"
 
 msgid  "Do you really want to interrupt RHIDE?"
 msgstr "¨Est  seguro que desea detener RHIDE?"
@@ -928,7 +928,7 @@ msgstr "Archivo de Proyecto inv lido %s(%s)"
 
 msgid  "This project was created with a newer RHIDE version and could not be "
 "used."
-msgstr ""
+msgstr "Este proyecto fue creado con una versi¢n m s nueva de RHIDE y no puede usarse."
 
 msgid  "~S~yntax help"
 msgstr "Ayuda de ~s~intaxis"
@@ -979,7 +979,7 @@ msgid  "~P~rint"
 msgstr "~I~mprimir"
 
 msgid  "Printer set~u~p"
-msgstr ""
+msgstr "~C~onfigurar impresora"
 
 msgid  "~D~OS shell"
 msgstr "Ir a ~D~OS"
@@ -1003,7 +1003,7 @@ msgid  "~P~lay"
 msgstr "~R~eproducir"
 
 msgid  "~C~hoose"
-msgstr ""
+msgstr "~E~legir"
 
 msgid  "R~e~peat"
 msgstr "Repe~t~ir"
@@ -1012,7 +1012,7 @@ msgid  "~G~enerate Code"
 msgstr "Generar ~c~¢digo"
 
 msgid  "Recta~n~gle"
-msgstr ""
+msgstr "Rect ~n~gulo"
 
 msgid  "~S~tart"
 msgstr "~I~nicio"
@@ -1054,7 +1054,7 @@ msgid  "Cop~y~ to Windows Clipboard"
 msgstr "Co~p~iar al portapapeles de Windows"
 
 msgid  "Paste from ~W~indows Clipboard"
-msgstr ""
+msgstr "Pegar del portapapeles de ~W~indows"
 
 msgid  "E~x~pand all tabs"
 msgstr "E~x~pandir todos los tabs"
@@ -1111,7 +1111,7 @@ msgid  "Go to cursor (No display swap)"
 msgstr "Ir hasta cursor (No rep. pan.)"
 
 msgid  "~U~ntil return"
-msgstr ""
+msgstr "~H~asta el retorno"
 
 msgid  "~P~rogram reset"
 msgstr "Resetear el ~P~rograma"
@@ -1219,19 +1219,19 @@ msgid  "A~d~a-Flags"
 msgstr "Opciones de A~d~a"
 
 msgid  "~E~ditor"
-msgstr ""
+msgstr "~E~ditor"
 
 msgid  "~E~ditor options"
 msgstr "Opciones del ~E~ditor"
 
 msgid  "E~d~it key assignment"
-msgstr ""
+msgstr "Asignaci¢n de ~t~eclas"
 
 msgid  "~A~lt-Keys settings"
-msgstr ""
+msgstr "Opciones de las teclas ~A~lt"
 
 msgid  "~R~estore default editor keys"
-msgstr ""
+msgstr "~R~estaurar teclas originales"
 
 msgid  "~E~nvironment"
 msgstr "~E~ntorno"
@@ -1318,10 +1318,10 @@ msgid  "Pro~j~ect"
 msgstr "~P~royecto"
 
 msgid  "~W~atches"
-msgstr ""
+msgstr "~V~isor"
 
 msgid  "~M~essages"
-msgstr ""
+msgstr "Me~n~sajes"
 
 msgid  "~U~serScreen"
 msgstr "Pantalla de ~U~suario"
@@ -1375,7 +1375,7 @@ msgid  "~W~atch an expression"
 msgstr "~V~er una expresi¢n"
 
 msgid  "~I~nspect an expression"
-msgstr ""
+msgstr "~I~nspeccionar una expresi¢n"
 
 msgid  "~B~reakpoints"
 msgstr "~B~reakpoints"
@@ -1390,10 +1390,10 @@ msgid  "List of ~F~unctions"
 msgstr "Lista de ~F~unciones"
 
 msgid  "D~a~ta window"
-msgstr ""
+msgstr "Ventana de d~a~tos"
 
 msgid  "S~t~ack window"
-msgstr ""
+msgstr "Ventana de la ~p~ila"
 
 msgid  "Message Window"
 msgstr "Ventana de Mensajes"
@@ -1441,13 +1441,13 @@ msgid  "Environment options"
 msgstr "Opciones del Entorno"
 
 msgid  "~R~emember old messages"
-msgstr ""
+msgstr "~R~ecordar mensajes anteriores"
 
 msgid  "~D~on`t show exit code"
-msgstr ""
+msgstr "~N~o mostrar c¢digo de salida"
 
 msgid  "~C~lean files recursive"
-msgstr ""
+msgstr "~B~orrar archivos recursivamente"
 
 msgid  "all dependencies in ~m~akefile"
 msgstr "todas las dependecias en ~m~akefile"
@@ -1498,16 +1498,16 @@ msgid  "Only #~i~nclude \"...\" as dependencies"
 msgstr "Solo los #~i~nclude \"...\" como dependencias"
 
 msgid  "Directories in project items"
-msgstr ""
+msgstr "Directorios en los items del proyecto"
 
 msgid  "Show Disassemb~l~er Window when needed"
-msgstr ""
+msgstr "Mostrar el desensamb~l~ador si hace falta"
 
 msgid  "Use RCS"
-msgstr ""
+msgstr "Usar RCS"
 
 msgid  "Use ~F~PC pascal compiler"
-msgstr ""
+msgstr "Usar el compilador de Pascal ~F~PC"
 
 msgid  "O~p~tions"
 msgstr "O~p~ciones"
@@ -1525,7 +1525,7 @@ msgid  "Cancel"
 msgstr "Cancela"
 
 msgid  "Mor~e~ options"
-msgstr ""
+msgstr "M s o~p~ciones"
 
 msgid  "This video mode (0x%03x) is not supported by the Turbo Vision "
 "library"
@@ -1539,7 +1539,7 @@ msgid  "~D~elete"
 msgstr "~B~orrar"
 
 msgid  "Defa~u~lt"
-msgstr ""
+msgstr "~O~riginal"
 
 msgid  "New value"
 msgstr "Nuevo valor"
@@ -1560,7 +1560,7 @@ msgid  "GPC Reserved words"
 msgstr "Palabras reservadas para GPC"
 
 msgid  "FPC Reserved words"
-msgstr ""
+msgstr "Palabras reservadas de FPC"
 
 msgid  "User Reserved words"
 msgstr "Palabras reservadas de Usuario"
@@ -1599,7 +1599,7 @@ msgid  "GNU Fortran compiler"
 msgstr "Compilador Fortran de GNU"
 
 msgid  "Free Pascal compiler"
-msgstr ""
+msgstr "Compilador Free Pascal"
 
 msgid  "Comp~i~ler type"
 msgstr "Tipo de Comp~i~lador"
@@ -1620,7 +1620,7 @@ msgid  "return value"
 msgstr "valor retornado"
 
 msgid  "builtin FPC"
-msgstr ""
+msgstr "FPC incorporado"
 
 msgid  "~E~rror checking"
 msgstr "Chequeo de ~E~rror"
@@ -1725,7 +1725,7 @@ msgid  "~Enter~ Jump to source"
 msgstr "~Enter~ Ver el fuente"
 
 msgid  "~Ctrl+Del~ Delete all"
-msgstr ""
+msgstr "~Ctrl+Del~ Borrar todo"
 
 msgid  "~Enter~ Select"
 msgstr "~Intro~ Selecciona"
@@ -1886,7 +1886,7 @@ msgstr ""
 msgid  "RHIDE could not access the direcory '%s', where it searches for "
 "language specific strings. Please read the file 'RHIDE.BIN' how to install "
 "RHIDE correct. Should I continue?"
-msgstr ""
+msgstr "RHIDE no pudo acceder al directorio '%s', donde busca las traducciones. Por favor lea en el archivo 'RHIDE.BIN' c¢mo instalar RHIDE. ¨Desea continuar?"
 
 msgid  "RHIDE has detected, that you are running on a System where long "
 "filenames might be supported and you have installed the C++ compiler. Are "
@@ -1897,7 +1897,7 @@ msgid  "RHIDE has detected, that you are running on a System where long "
 msgstr ""
 
 msgid  "Converting Projectfile : %s\n"
-msgstr ""
+msgstr "Convirtiendo el proyecto: %s\n"
 
 msgid  "Error"
 msgstr "Error"
@@ -1963,7 +1963,7 @@ msgid  "~F~iles"
 msgstr "~A~rchivos"
 
 msgid  "~S~elect"
-msgstr ""
+msgstr "~S~eleccionar"
 
 msgid  "~R~eplace"
 msgstr "Reemplazar"
@@ -2035,10 +2035,10 @@ msgid  "~Alt-X~ Exit"
 msgstr "~Alt-X~ Salir"
 
 msgid  "Value not in the range %U to %U"
-msgstr ""
+msgstr "El valor no est  entre %U y %U"
 
 msgid  "Value not in the range %D to %D"
-msgstr ""
+msgstr "El valor no est  entre %D y %D"
 
 msgid  "Type EXIT to return..."
 msgstr "Tipee EXIT para volver ..."
@@ -2398,7 +2398,7 @@ msgid  "Don't move inside ta~b~s"
 msgstr "No moverse dentro de los ta~b~s"
 
 msgid  "Tab indents ~5~"
-msgstr ""
+msgstr "Tab indenta ~5~"
 
 msgid  "Off ~1~"
 msgstr "Apa~g~ado"
@@ -2892,7 +2892,7 @@ msgid  "D~i~sable"
 msgstr "~D~eshabilitar"
 
 msgid  "~S~how"
-msgstr ""
+msgstr "~M~ostrar"
 
 msgid  "File/L~i~ne"
 msgstr "Archivo/L¡~n~ea"
@@ -2922,7 +2922,7 @@ msgid  "Edit Breakpoint"
 msgstr "Editar Breakpoint"
 
 msgid  "New Breakpoint"
-msgstr ""
+msgstr "Nuevo breakpoint"
 
 msgid  "BreakPoints"
 msgstr "BreakPoints"
@@ -3013,61 +3013,61 @@ msgid  "Function call stack"
 msgstr "Llamadas en la pila"
 
 msgid  "invalid number"
-msgstr ""
+msgstr "n£mero inv lido"
 
 msgid  "Change register value"
 msgstr "Cambiar el valor de un registro"
 
 msgid  "~I~nspect"
-msgstr ""
+msgstr "~I~nspeccionar"
 
 msgid  "Write block to file"
-msgstr ""
+msgstr "Escribir bloque a un archivo"
 
 msgid  "Read block from file"
-msgstr ""
+msgstr "Leer bloque de un archivo"
 
 msgid  "Base Address"
-msgstr ""
+msgstr "Direcci¢n base"
 
 msgid  "Parameter Error!"
-msgstr ""
+msgstr "­Error en los par metros!"
 
 msgid  "Data window"
-msgstr ""
+msgstr "Ventana de datos"
 
 msgid  "Fill Block"
-msgstr ""
+msgstr "Llenar bloque"
 
 msgid  "~F~rom, length, value"
-msgstr ""
+msgstr "~D~esde, longitud, valor"
 
 msgid  "Clear Block"
-msgstr ""
+msgstr "Borrar bloque"
 
 msgid  "~F~rom, length"
-msgstr ""
+msgstr "~D~esde, longitud"
 
 msgid  "Move Block"
-msgstr ""
+msgstr "Mover bloque"
 
 msgid  "~F~rom, to, length"
-msgstr ""
+msgstr "~D~esde, hasta, longitud"
 
 msgid  "Read Block"
-msgstr ""
+msgstr "Leer bloque"
 
 msgid  "~T~o, length"
-msgstr ""
+msgstr "~H~asta, longitud"
 
 msgid  "%u bytes read."
-msgstr ""
+msgstr "%u bytes le¡dos."
 
 msgid  "Write Block"
-msgstr ""
+msgstr "Escribir bloque"
 
 msgid  "%u bytes written."
-msgstr ""
+msgstr "%u bytes escritos."
 
 msgid  "~P~athlist"
 msgstr "~C~aminos"
@@ -3094,7 +3094,7 @@ msgid  "~Q~uit"
 msgstr "A~b~andonar"
 
 msgid  "~I~nspect data"
-msgstr ""
+msgstr "~I~nspeccionar datos"
 
 msgid  "~D~irectories for sources"
 msgstr "~D~irectorio de recursos"
@@ -3243,4 +3243,23 @@ msgstr "R pido     Medio     Lento"
 msgid  "~R~everse mouse buttons"
 msgstr "~I~nvertir los botones"
 
+msgid  "for developing apps"
+msgstr "para realizar aplicaciones"
 
+msgid  "Press RETURN to continue"
+msgstr "Presione ENTER para continuar"
+
+msgid  "The debugger needs the program gdb, but it could not be started. Please install it."
+msgstr "El depurador necesita el programa gdb, pero no se pudo ejecutar. Por favor inst lelo."
+
+msgid  "This is %s. Copyright (c) 1996-2001 by Robert Hoehne\n"
+msgstr "Esto es %s. Copyright (c) 1996-2001 por Robert Hoehne\n"
+
+msgid  "Linux x86_64 fork: (C) 2026 Ivan Candelas"
+msgstr "Versi¢n para Linux x86_64: (C) 2026 Ivan Candelas"
+
+msgid  "This file has too many different Unicode symbols, or control characters. They are shown as bytes, but they will be saved without changes."
+msgstr "Este archivo tiene demasiados s¡mbolos Unicode distintos, o caracteres de control. Se muestran como bytes, pero se guardar n sin cambios."
+
+msgid  "\r\nError! that's an interactive application, don't redirect stdout\r\n"
+msgstr "\r\n­Error! esta es una aplicaci¢n interactiva, no redirija stdout\r\n"
