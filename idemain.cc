@@ -728,11 +728,13 @@ IDE::update()
   {
     E(cmNextMessage);
     E(cmPrevMessage);
+    E(cmApplyFix);
   }
   else
   {
     D(cmNextMessage);
     D(cmPrevMessage);
+    D(cmApplyFix);
   }
 
   if (current_is_editor || (current_is_project && project_count))
@@ -1427,6 +1429,7 @@ IDE::handleEvent(TEvent & event)
           SC(Repaint);
           SC(Colors);
           SC(WriteMake);
+          SC(ApplyFix);
           SC2(CompileCommands, WriteCompileCommands);
           SC(Libraries);
           SC(WarningFlags);

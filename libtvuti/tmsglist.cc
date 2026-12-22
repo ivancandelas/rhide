@@ -173,6 +173,8 @@ TMsgListBox::getText(ccIndex item)
     }
     if (rec->msg)
       string_cat(dest, rec->msg);
+    if (rec->fixes)
+      string_cat(dest, _(" [Shift+F5: correct]"));
   }
   return dest;
 }

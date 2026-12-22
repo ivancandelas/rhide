@@ -68,21 +68,21 @@ LOCAL_OPT=$(subst ___~~~___, ,$(subst $(notdir $<)___,,$(filter $(notdir\
 OBJFILES=nodebobj/commands.o nodebobj/fstrcmp.o nodebobj/ideapp.o\
 	nodebobj/idebug.o nodebobj/idecheck.o nodebobj/idecolor.o\
 	nodebobj/idecomp.o nodebobj/idedefau.o nodebobj/idedial.o\
-	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/ideflags.o\
-	nodebobj/idehelp.o nodebobj/idehints.o nodebobj/idemak.o\
-	nodebobj/idemsg.o nodebobj/idercs.o nodebobj/idespec.o\
-	nodebobj/idestrm.o nodebobj/idesupp.o nodebobj/idetext.o\
-	nodebobj/ideuser.o nodebobj/ideutil.o nodebobj/ideversi.o\
-	nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/idefix.o\
+	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
+	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
+	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
+	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
+	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
 ALL_OBJFILES=nodebobj/commands.o nodebobj/fstrcmp.o nodebobj/ideapp.o\
 	nodebobj/idebug.o nodebobj/idecheck.o nodebobj/idecolor.o\
 	nodebobj/idecomp.o nodebobj/idedefau.o nodebobj/idedial.o\
-	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/ideflags.o\
-	nodebobj/idehelp.o nodebobj/idehints.o nodebobj/idemak.o\
-	nodebobj/idemsg.o nodebobj/idercs.o nodebobj/idespec.o\
-	nodebobj/idestrm.o nodebobj/idesupp.o nodebobj/idetext.o\
-	nodebobj/ideuser.o nodebobj/ideutil.o nodebobj/ideversi.o\
-	nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/idefix.o\
+	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
+	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
+	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
+	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
+	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
 LIBRARIES=
 SOURCE_NAME=$<
 OUTFILE=$@
@@ -95,9 +95,9 @@ EDITORS=
 MAIN_TARGET=rh_comm.a
 PROJECT_ITEMS=commands.cc fstrcmp.c ideapp.cc idebug.cc idecheck.cc\
 	idecolor.cc idecomp.cc idedefau.cc idedial.cc ideenv.cc ideexter.cc\
-	ideflags.cc idehelp.cc idehints.cc idemak.cc idemsg.cc idercs.cc\
-	idespec.cc idestrm.cc idesupp.cc idetext.cc ideuser.cc ideutil.cc\
-	ideversi.cc openedit.cc rhassert.c
+	idefix.cc ideflags.cc idehelp.cc idehints.cc idemak.cc idemsg.cc\
+	idercs.cc idespec.cc idestrm.cc idesupp.cc idetext.cc ideuser.cc\
+	ideutil.cc ideversi.cc openedit.cc rhassert.c
 DEFAULT_MASK=*.[acghmops]*
 RHIDE_BIN_DIR=/usr/local/obj/rhide_root
 PASCAL_TYPE=GPC
@@ -391,12 +391,12 @@ clean::
 DEPS_0= nodebobj/commands.o nodebobj/fstrcmp.o nodebobj/ideapp.o\
 	nodebobj/idebug.o nodebobj/idecheck.o nodebobj/idecolor.o\
 	nodebobj/idecomp.o nodebobj/idedefau.o nodebobj/idedial.o\
-	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/ideflags.o\
-	nodebobj/idehelp.o nodebobj/idehints.o nodebobj/idemak.o\
-	nodebobj/idemsg.o nodebobj/idercs.o nodebobj/idespec.o\
-	nodebobj/idestrm.o nodebobj/idesupp.o nodebobj/idetext.o\
-	nodebobj/ideuser.o nodebobj/ideutil.o nodebobj/ideversi.o\
-	nodebobj/openedit.o nodebobj/rhassert.o 
+	nodebobj/ideenv.o nodebobj/ideexter.o nodebobj/idefix.o\
+	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
+	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
+	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
+	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
+	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o 
 NO_LINK=
 LINK_FILES=$(filter-out $(NO_LINK),$(DEPS_0))
 rh_comm.a:: $(DEPS_0)
@@ -445,68 +445,72 @@ DEPS_11=ideexter.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h\
 	toptions.h tparamli.h tproject.h tscollec.h
 nodebobj/ideexter.o:: $(DEPS_11)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_12=ideflags.cc ideenums.h libide.h libtvuti.h rhide.h rhutils.h\
+DEPS_12=idefix.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h rhutils.h\
+	tideedit.h tmsgcoll.h tmsglist.h
+nodebobj/idefix.o:: $(DEPS_12)
+	$(RHIDE_COMPILE.cc.o)
+DEPS_13=ideflags.cc ideenums.h libide.h libtvuti.h rhide.h rhutils.h\
 	tdepende.h tdirlist.h tflagcol.h tflagent.h tfname.h toptions.h\
 	tparamli.h tproject.h tscollec.h
-nodebobj/ideflags.o:: $(DEPS_12)
+nodebobj/ideflags.o:: $(DEPS_13)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_13=idehelp.cc idecomma.h ideconst.h libide.h libtvuti.h rhide.h\
+DEPS_14=idehelp.cc idecomma.h ideconst.h libide.h libtvuti.h rhide.h\
 	rhutils.h tideedit.h tidefile.h tvutilco.h tvutilfu.h
-nodebobj/idehelp.o:: $(DEPS_13)
+nodebobj/idehelp.o:: $(DEPS_14)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_14=idehints.cc idecomma.h ideconst.h libide.h libtvuti.h rhide.h\
+DEPS_15=idehints.cc idecomma.h ideconst.h libide.h libtvuti.h rhide.h\
 	rhutils.h
-nodebobj/idehints.o:: $(DEPS_14)
+nodebobj/idehints.o:: $(DEPS_15)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_15=idemak.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
+DEPS_16=idemak.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
 	rhutils.h tdepende.h tdirlist.h tfname.h toptions.h tparamli.h\
 	tproject.h tscollec.h
-nodebobj/idemak.o:: $(DEPS_15)
+nodebobj/idemak.o:: $(DEPS_16)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_16=idemsg.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h rhutils.h\
+DEPS_17=idemsg.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h rhutils.h\
 	tdepende.h tenterli.h tfname.h tideedit.h tmsgcoll.h tmsglist.h\
 	tproject.h tscollec.h tvutilfu.h twindowl.h
-nodebobj/idemsg.o:: $(DEPS_16)
+nodebobj/idemsg.o:: $(DEPS_17)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_17=idercs.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
+DEPS_18=idercs.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
 	rhutils.h tdepende.h tdirlist.h tfname.h toptions.h tproject.h
-nodebobj/idercs.o:: $(DEPS_17)
+nodebobj/idercs.o:: $(DEPS_18)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_18=idespec.cc idecomma.h ideenums.h idefunct.h libide.h libtvuti.h\
+DEPS_19=idespec.cc idecomma.h ideenums.h idefunct.h libide.h libtvuti.h\
 	rhide.h rhidehis.h rhutils.h tdepende.h tdirlist.h tenterli.h\
 	tflagcol.h tfname.h toptions.h tparamli.h tproject.h tscollec.h\
 	tvutilfu.h twindowl.h
-nodebobj/idespec.o:: $(DEPS_18)
+nodebobj/idespec.o:: $(DEPS_19)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_19=idestrm.cc
-nodebobj/idestrm.o:: $(DEPS_19)
+DEPS_20=idestrm.cc
+nodebobj/idestrm.o:: $(DEPS_20)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_20=idesupp.cc rhide.h rhutils.h
-nodebobj/idesupp.o:: $(DEPS_20)
+DEPS_21=idesupp.cc rhide.h rhutils.h
+nodebobj/idesupp.o:: $(DEPS_21)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_21=idetext.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
+DEPS_22=idetext.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
 	rhutils.h tdepende.h tdirlist.h tflagcol.h tflagent.h tfname.h\
 	toptions.h tparamli.h tproject.h tscollec.h
-nodebobj/idetext.o:: $(DEPS_21)
+nodebobj/idetext.o:: $(DEPS_22)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_22=ideuser.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h\
+DEPS_23=ideuser.cc ideenums.h libide.h libtvuti.h msgrec.h rhide.h\
 	rhutils.h tdepende.h tfname.h tmsgcoll.h
-nodebobj/ideuser.o:: $(DEPS_22)
+nodebobj/ideuser.o:: $(DEPS_23)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_23=ideutil.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
+DEPS_24=ideutil.cc ideenums.h idefunct.h libide.h libtvuti.h rhide.h\
 	rhutils.h tdepende.h tdirlist.h tfname.h toptions.h tproject.h\
 	tvutilfu.h
-nodebobj/ideutil.o:: $(DEPS_23)
+nodebobj/ideutil.o:: $(DEPS_24)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_24=ideversi.cc
-nodebobj/ideversi.o:: $(DEPS_24)
+DEPS_25=ideversi.cc
+nodebobj/ideversi.o:: $(DEPS_25)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_25=openedit.cc ideapp.h ideenums.h idefunct.h libide.h libtvuti.h\
+DEPS_26=openedit.cc ideapp.h ideenums.h idefunct.h libide.h libtvuti.h\
 	rhide.h rhutils.h tdepende.h tdirlist.h tfname.h tideedit.h\
 	toptions.h tproject.h tvutilco.h tvutilfu.h
-nodebobj/openedit.o:: $(DEPS_25)
+nodebobj/openedit.o:: $(DEPS_26)
 	$(RHIDE_COMPILE.cc.o)
-DEPS_26=rhassert.c
-nodebobj/rhassert.o:: $(DEPS_26)
+DEPS_27=rhassert.c
+nodebobj/rhassert.o:: $(DEPS_27)
 	$(RHIDE_COMPILE.c.o)
 all:: rh_comm.a

@@ -284,6 +284,11 @@ class TProject;
 TProject *ReadProject(const char *, bool from_ide = true);
 void SaveProject(TProject * _project, const char *_project_name);
 
+/* idefix.cc */
+struct MsgRec;
+bool AddFix(const char *line, MsgRec * rec);
+void ApplyFix();
+
 /* idetext.cc */
 bool IsTextProject(const char *name);
 TProject *ReadTextProject(const char *name, bool & new_version);

@@ -3282,3 +3282,24 @@ msgstr "Erzeuge c~o~mpile_commands.json"
 
 msgid  "write the compile commands for clangd and other tools"
 msgstr "schreibt die Compilerbefehle fr clangd und andere Werkzeuge"
+
+msgid  "~A~pply suggested correction"
+msgstr "Vorgeschlagene Korrektur ~a~nwenden"
+
+msgid  "Paste from s~y~stem clipboard"
+msgstr "Aus der S~y~stemzwischenablage einfgen"
+
+msgid  " [Shift+F5: correct]"
+msgstr " [Umschalt+F5: korrigieren]"
+
+msgid  "show the next correction of the compiler, or apply the selected one"
+msgstr "zeigt die n„chste Korrektur des Compilers, oder wendet die gew„hlte an"
+
+msgid  "insert the text copied in another program"
+msgstr "fgt den in einem anderen Programm kopierten Text ein"
+
+msgid  "The compiler suggested no corrections."
+msgstr "Der Compiler hat keine Korrekturen vorgeschlagen."
+
+msgid  "The source was changed. Compile it again to use this correction."
+msgstr "Der Quelltext wurde ge„ndert. Zur Korrektur bitte neu bersetzen."

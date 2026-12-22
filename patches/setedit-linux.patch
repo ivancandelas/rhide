@@ -135,7 +135,7 @@ index 0000000..c78ee20
 +}
 +#endif
 diff --git a/setedit/mainsrc/ceditor.cc b/setedit/mainsrc/ceditor.cc
-index 50557d5..eed41b4 100644
+index 50557d5..fe8076c 100644
 --- a/setedit/mainsrc/ceditor.cc
 +++ b/setedit/mainsrc/ceditor.cc
 @@ -115,6 +115,42 @@ static unsigned LineMeassureClipper(char *s, char *end, uint32 &Attr, uint32 *ex
@@ -189,7 +189,56 @@ index 50557d5..eed41b4 100644
      NoNativeEOL(False),
      IsaCompressedFile(gzNoCompressed),
      lockCount(0),
-@@ -556,10 +593,13 @@ Boolean TCEditor::clipFileCopy()
+@@ -411,6 +448,13 @@ Boolean TCEditor::clipCopy()
+  if (clipboard && (clipboard!=this))
+    {
+     res=clipboard->insertFrom(this);
++    // The clipboard of the terminal gets the same text
++    if (TVOSClipboard::isAvailable()==1 && hasSelection())
++      {
++       TVOSClipboard::rawText=RawEncoding;
++       TVOSClipboard::copy(0,buffer+selStart,selEnd-selStart);
++       TVOSClipboard::rawText=0;
++      }
+     selecting=False;
+     update(ufUpdate);
+    }
+@@ -439,7 +483,9 @@ Boolean TCEditor::clipWinCopy(int id)
+        return False;
+       }
+     flushLine();
++    TVOSClipboard::rawText=RawEncoding;
+     res=TVOSClipboard::copy(id,buffer+selStart,selEnd-selStart) ? True : False;
++    TVOSClipboard::rawText=0;
+     if (!res)
+       {
+        messageBox(mfError | mfOKButton,__("Error copying to clipboard: %s"),
+@@ -516,10 +562,22 @@ void TCEditor::clipWinPaste(int id)
+  if (curPos.x<(MaxLineLen-1))
+    {
+     unsigned size;
+-    char *p=TVOSClipboard::paste(id,size);
++    TVOSClipboard::rawText=RawEncoding;
++    char *p=id<0 ? TVOSClipboard::getPasted(size) : TVOSClipboard::paste(id,size);
++    TVOSClipboard::rawText=0;
+     if (p)
+       {
+-       if (!PersistentBlocks && hasSelection())
++       // In a terminal an old selection, far from the cursor, is kept
++       int x=0;
++       char *cur=curLinePtr;
++       while (x<curPos.x && cur<buffer+bufLen && CLY_IsntEOL(*cur))
++         {
++          AdvanceWithTab(*cur,x);
++          cur++;
++         }
++       unsigned offset=(unsigned)(cur-buffer);
++       if (!PersistentBlocks && hasSelection() &&
++           (offset==selStart || offset==selEnd || TVOSClipboard::isAvailable()>1))
+          { // Save the selected text in the windows clipboard
+           // That isn't what a windows user spect so I disabled it
+           //if (!WINOLDAP_SetClipboard(buffer+selStart,selEnd-selStart))
+@@ -556,10 +614,13 @@ Boolean TCEditor::clipFileCopy()
         FILE *f=fopen(name,"wb");
         if (f)
           {
@@ -204,7 +253,7 @@ index 50557d5..eed41b4 100644
            fclose(f);
           }
         else
-@@ -597,6 +637,12 @@ void TCEditor::clipFilePaste()
+@@ -597,6 +658,12 @@ void TCEditor::clipFilePaste()
              {
               if (!PersistentBlocks && hasSelection())
                  deleteSelect();
@@ -217,7 +266,20 @@ index 50557d5..eed41b4 100644
               insertBuffer(p,0,fsize,canUndo,PersistentBlocks,False);
               delete[] p;
              }
-@@ -13435,7 +13481,10 @@ static void writeBlock(TCEditor *editor)
+@@ -1902,6 +1969,12 @@ void TCEditor::handleEvent( TEvent& event )
+           break;
+ 
+      case evCommand:
++          if (event.message.command==cmPasteText)
++            {// Pasted in the terminal
++             clipWinPaste(-1);
++             clearEvent(event);
++             break;
++            }
+           if (handleCommand(event.message.command))
+              clearEvent(event);
+           break;
+@@ -13435,7 +13508,10 @@ static void writeBlock(TCEditor *editor)
      if (f)
        {
         flushLine2(editor);
@@ -229,7 +291,7 @@ index 50557d5..eed41b4 100644
         error=ferror(f);
         fclose(f);
        }
-@@ -13562,6 +13611,9 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+@@ -13562,6 +13638,9 @@ Boolean TCEditor::loadFile(Boolean setSHL)
   DiskTime=0;
   lastTimeCheck=0;
   NoNativeEOL=False;
@@ -239,7 +301,7 @@ index 50557d5..eed41b4 100644
   // This structure differentiate the file
   FillEditorId(&EditorId);
  
-@@ -13722,6 +13774,20 @@ Boolean TCEditor::loadFile(Boolean setSHL)
+@@ -13722,6 +13801,20 @@ Boolean TCEditor::loadFile(Boolean setSHL)
      RemoveTemporal();
      return False;
     }
@@ -260,7 +322,7 @@ index 50557d5..eed41b4 100644
   if (setSHL)
      SHLSelect(*this,buffer,realRead);
   isValid=True;
-@@ -13974,7 +14040,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+@@ -13974,7 +14067,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
      flushLine();
  
      if (!ConvertEOL)
@@ -269,7 +331,7 @@ index 50557d5..eed41b4 100644
      else
        {
         unsigned y;
-@@ -14024,7 +14090,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
+@@ -14024,7 +14117,7 @@ Boolean TCEditor::saveFile(Boolean ConvertEOL, Boolean AvoidAutoConvert,
                l++;
               }
             #endif

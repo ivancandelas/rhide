@@ -365,8 +365,154 @@ index b572cba..181245b 100644
      #define CTRL_ALWAYS 0x0800f501  /* Cannot be overridden by disp_ctrl */
      if (code<32 && ((CTRL_ALWAYS>>code) & 1))
        {/* This character can't be printed, we must use unicode */
+diff --git a/tvision/classes/osclipboard.cc b/tvision/classes/osclipboard.cc
+index 67aa106..6f5dcbc 100644
+--- a/tvision/classes/osclipboard.cc
++++ b/tvision/classes/osclipboard.cc
+@@ -11,7 +11,9 @@
+   
+ ***************************************************************************/
+ 
++#define Uses_string
+ #define Uses_TVOSClipboard
++#define Uses_TVCodePage
+ #include <tv.h>
+ 
+ const char   *TVOSClipboard::name="None";
+@@ -22,6 +24,34 @@ void        (*TVOSClipboard::destroy)()=NULL;
+ int           TVOSClipboard::error=0;
+ int           TVOSClipboard::errors=0;
+ const char  **TVOSClipboard::nameErrors=NULL;
++int           TVOSClipboard::rawText=0;
++void        (*TVOSClipboard::convertText)(char *&, unsigned &, const char *, unsigned)=NULL;
++char         *TVOSClipboard::pasted=NULL;
++unsigned      TVOSClipboard::pastedLen=0;
++
++void TVOSClipboard::setPasted(char *text, unsigned length)
++{
++ DeleteArray(pasted);
++ pasted=text;
++ pastedLen=length;
++}
++
++char *TVOSClipboard::getPasted(unsigned &length)
++{
++ length=0;
++ if (!pasted)
++    return NULL;
++ char *ret;
++ if (convertText)
++   {
++    convertText(ret,length,pasted,pastedLen);
++    return ret;
++   }
++ ret=new char[pastedLen+1];
++ memcpy(ret,pasted,pastedLen);
++ length=pastedLen;
++ return ret;
++}
+ 
+ 
+ const char *TVOSClipboard::getError()
+diff --git a/tvision/classes/tinputli.cc b/tvision/classes/tinputli.cc
+index 19bff79..78eb0d5 100644
+--- a/tvision/classes/tinputli.cc
++++ b/tvision/classes/tinputli.cc
+@@ -364,6 +364,21 @@ void TInputLineBase::makeVisible()
+  drawView();
+ }
+ 
++// Text pasted in the terminal, only the first line
++template <typename T, typename D>
++void TInputLineBaseT<T,D>::pasteText()
++{
++ unsigned size,i;
++ char *p=TVOSClipboard::getPasted(size);
++ for (i=0; p && i<size && p[i]!='\n'; i++)
++    {
++     insertChar((uchar)p[i]);
++     selStart=selEnd=0;
++    }
++ DeleteArray(p);
++ makeVisible();
++}
++
+ // TODO: Get the clipboard in unicode format
+ template <typename T, typename D>
+ Boolean TInputLineBaseT<T,D>::pasteFromOSClipboard()
+@@ -412,6 +427,14 @@ void TInputLineBase::handleEvent(TEvent& event)
+  Boolean extendBlock;
+  TView::handleEvent(event);
+ 
++ if (event.what==evCommand && event.message.command==cmPasteText &&
++     (state & sfSelected))
++   {
++    pasteText();
++    clearEvent(event);
++    return;
++   }
++
+  int delta, anchor=0;
+  if ((state & sfSelected)!=0)
+     switch (event.what)
+diff --git a/tvision/classes/unix/unixkey.cc b/tvision/classes/unix/unixkey.cc
+index 960501d..428952d 100644
+--- a/tvision/classes/unix/unixkey.cc
++++ b/tvision/classes/unix/unixkey.cc
+@@ -38,6 +38,8 @@ key, Shift+(Inset,End,Home,PgUp,PgDn,Delete,Arrows,etc.) and more.
+ #if defined(HAVE_NCURSES) && defined(TVOS_UNIX) && !defined(TVOSf_QNXRtP)
+ 
+ #include <tv/unix/key.h>
++#include <tv/unix/termclip.h>
++#include <poll.h>
+ 
+ // New curses (ncurses) headers
+ #ifdef TVOSf_FreeBSD
+@@ -432,9 +434,32 @@ void TGKeyUNIX::Clear(void)
+  tcflush(IN_FD,TCIFLUSH);
+ }
+ 
++#if defined(HAVE_DEFINE_KEY) && defined(KEY_F)
++#define PASTE_START KEY_F(60)
++
++static int getPasteChar()
++{// Curses reads only what it needs, so here we can use the file directly
++ struct pollfd p;
++ unsigned char c;
++ p.fd=STDIN_FILENO;
++ p.events=POLLIN;
++ return poll(&p,1,1000)>0 && read(STDIN_FILENO,&c,1)==1 ? c : -1;
++}
++#endif
++
+ void TGKeyUNIX::FillTEvent(TEvent &e)
+ {
+  GKey();
++ #ifdef PASTE_START
++ if (rawCode.full==PASTE_START)
++   {
++    TVTermClipboard::ReadPaste(getPasteChar);
++    e.what=evCommand;
++    e.message.command=cmPasteText;
++    e.message.infoPtr=NULL;
++    return;
++   }
++ #endif
+  if (Abstract==kbMouse)
+    { // Mouse events are traslated to keyboard sequences:
+     int event=NCursesGetCh();
+@@ -557,6 +582,9 @@ void TGKeyUNIX::Init()
+  TGKey::fillTEvent   =FillTEvent;
+  TGKey::SetKbdMapping=TGKeyUNIX::SetKbdMapping;
+  TGKey::GetKbdMapping=TGKeyUNIX::GetKbdMapping;
++ #ifdef PASTE_START
++ define_key("\x1b[200~",PASTE_START);
++ #endif
+ }
+ #else // TVOS_UNIX && !TVOSf_QNXRtP
+ 
 diff --git a/tvision/classes/unix/unixscr.cc b/tvision/classes/unix/unixscr.cc
-index 4e7b786..af121f7 100644
+index 4e7b786..9eec226 100644
 --- a/tvision/classes/unix/unixscr.cc
 +++ b/tvision/classes/unix/unixscr.cc
 @@ -12,6 +12,8 @@ TODO:
@@ -378,15 +524,16 @@ index 4e7b786..af121f7 100644
  #include <tv/configtv.h>
  
  #define Uses_TScreen
-@@ -45,6 +47,7 @@ Mouse reporting not disabled at exit!!!
+@@ -45,6 +47,8 @@ Mouse reporting not disabled at exit!!!
  #include <tv/unix/key.h>
  #include <tv/unix/mouse.h>
  #include <tv/linux/mouse.h>
 +#include <tv/unix/utf8.h>
++#include <tv/unix/termclip.h>
  
  #ifdef TVOSf_Darwin
   // MacOSX defines NCURSES_OPAQUE as 1 which generates problems
-@@ -509,6 +512,11 @@ void TScreenUNIX::writeBlock(int dst, int len, ushort *old, ushort *src)
+@@ -509,6 +513,11 @@ void TScreenUNIX::writeBlock(int dst, int len, ushort *old, ushort *src)
         {
          case XTERM_TERMINAL:
          case GENER_TERMINAL:
@@ -398,7 +545,28 @@ index 4e7b786..af121f7 100644
               code=PC2curses[code];
               needAltSet=code & A_ALTCHARSET;
               if (needAltSet && !altSet)
-@@ -728,7 +736,8 @@ void TScreenUNIX::Resume()
+@@ -697,6 +706,12 @@ TScreenUNIX::TScreenUNIX()
+   setVideoMode(screenMode);
+   suspended = 0;
+ 
++  if (terminal && TerminalType!=LINUX_TERMINAL)
++    {
++     TVTermClipboard::Init(tty_file);
++     TVTermClipboard::BracketedPaste(1);
++    }
++
+   flags0=CodePageVar | UseScreenSaver;
+ }
+ 
+@@ -713,6 +728,7 @@ void TScreenUNIX::Resume()
+   // SET: To go back from a temporal ncurses stop we must use just doupdate
+   // or refresh. (see suspend).
+   doupdate();
++  TVTermClipboard::BracketedPaste(1);
+   /* SET: For some bizarre reason when we suspend/resume the charset is altered.
+      After it we can't display the frames. I can't understand why it happends.
+      It looks like for some reason ncurses is using the IBM PC charset but when
+@@ -728,7 +744,8 @@ void TScreenUNIX::Resume()
       case XTERM_TERMINAL:
       case GENER_TERMINAL:
            // Select IBM PC chars
@@ -408,6 +576,22 @@ index 4e7b786..af121f7 100644
            #ifdef TVOSf_FreeBSD
            // Disable autowrapping
            SendToTerminal("\e[?7l");
+@@ -739,6 +756,7 @@ void TScreenUNIX::Resume()
+ 
+ TScreenUNIX::~TScreenUNIX()
+ {
++  TVTermClipboard::BracketedPaste(0);
+   if (cursesInitialized)
+     {
+      // FIXME: When I know, how to get the cursor state
+@@ -805,6 +823,7 @@ void TScreenUNIX::Suspend()
+   setCursorType(startupCursor);
+   if (!dual_display)
+   {
++    TVTermClipboard::BracketedPaste(0);
+     // SET: According to "man initscr" we must do endwin() to temporally stop
+     // the ncurses engine, I tried it using tty mode (xterm) and vcs mode and
+     // seems to work.
 diff --git a/tvision/classes/unix/xtermdis.cc b/tvision/classes/unix/xtermdis.cc
 index cdf7b06..d9df327 100644
 --- a/tvision/classes/unix/xtermdis.cc
@@ -424,27 +608,43 @@ index cdf7b06..d9df327 100644
  
  // Eterm code, Linux console style
 diff --git a/tvision/classes/unix/xtermkey.cc b/tvision/classes/unix/xtermkey.cc
-index 1acc5ad..ad55e50 100644
+index 1acc5ad..7e29972 100644
 --- a/tvision/classes/unix/xtermkey.cc
 +++ b/tvision/classes/unix/xtermkey.cc
-@@ -28,6 +28,8 @@
+@@ -28,6 +28,10 @@
  #define Uses_ioctl
  #define Uses_TEvent
  #define Uses_TGKey
 +#define Uses_TVCodePage
++#define Uses_TVOSClipboard
++#define Uses_signal
 +#define Uses_string
  #define Uses_FullSingleKeySymbols
  #include <tv.h>
  
-@@ -38,6 +40,7 @@
+@@ -38,7 +42,11 @@
  #include <fcntl.h>
  
  #include <tv/unix/xtkey.h>
 +#include <tv/unix/utf8.h>
++#include <tv/unix/termclip.h>
  #include <tv/linux/log.h>
++#include <poll.h>
++#include <signal.h>
  
  int            TGKeyXTerm::hIn=-1;
-@@ -558,6 +561,21 @@ void TGKeyXTerm::PopulateTree()
+ FILE          *TGKeyXTerm::fIn=NULL;
+@@ -237,6 +245,9 @@ unsigned char TGKeyXTerm::kbExtraFlags[128] =
+  0,0,0,kblShift,kblShift,kblShift,kblShift,0,                             // 78-7F
+ };
+ 
++// Not a real key, the mouse uses the same trick
++const uchar kbPasteStart=0x7F;
++
+ /************************** Escape sequences tree **************************/
+ struct node
+ {
+@@ -558,6 +569,21 @@ void TGKeyXTerm::PopulateTree()
       AddKey((uchar *)b,csiKeys4[i].code,csiKeys4[i].mods);
      }
  
@@ -466,7 +666,17 @@ index 1acc5ad..ad55e50 100644
   // Eterm rarities:
   // Shift+arrows
   AddKey((uchar *)"[a",kbUp,kblShift);
-@@ -718,6 +736,25 @@ int TGKeyXTerm::GetKeyParsed()
+@@ -606,6 +632,9 @@ void TGKeyXTerm::PopulateTree()
+  AddKey((uchar *)"[24@",kbF12,kblCtrl | kblShift);
+  AddKey((uchar *)"]lTerminal", 0, 0); // Suppress the lTerminal escape sequence xterm sends
+ 
++ // Start of a bracketed paste
++ AddKey((uchar *)"[200~",kbPasteStart,0);
++
+  // The mouse reporting mechanism:
+  AddKey((uchar *)"[M",kbMouse,0);
+ 
+@@ -718,6 +747,25 @@ int TGKeyXTerm::GetKeyParsed()
      return -3;
     }
  
@@ -492,19 +702,277 @@ index 1acc5ad..ad55e50 100644
   return nextVal;
  }
  
+@@ -821,9 +869,35 @@ const int MouseB1Down=0x20,MouseB2Down=0x21,MouseB3Down=0x22,MouseUp=0x23,
+   
+ ***************************************************************************/
+ 
++static FILE *pasteIn;
++
++static int getPasteChar()
++{
++ int c=fgetc(pasteIn);
++ if (c==EOF)
++   {// Can be a slow connection
++    struct pollfd p;
++    p.fd=fileno(pasteIn);
++    p.events=POLLIN;
++    clearerr(pasteIn);
++    if (poll(&p,1,1000)>0)
++       c=fgetc(pasteIn);
++   }
++ return c==EOF ? -1 : c;
++}
++
+ void TGKeyXTerm::FillTEvent(TEvent &e)
+ {
+  GKey();
++ if ((lastKeyCode & kbKeyMask)==kbPasteStart)
++   {
++    pasteIn=fIn;
++    TVTermClipboard::ReadPaste(getPasteChar);
++    e.what=evCommand;
++    e.message.command=cmPasteText;
++    e.message.infoPtr=NULL;
++    return;
++   }
+  if ((lastKeyCode & kbKeyMask)==kbMouse)
+    { // Mouse events are traslated to keyboard sequences:
+     int event=fgetc(fIn);
+@@ -873,6 +947,203 @@ void TGKeyXTerm::FillTEvent(TEvent &e)
+  e.what=evKeyDown;
+ }
+ 
++/*****************************************************************************
++  Clipboard, also used by the generic driver (unixkey.cc)
++*****************************************************************************/
++
++// Adds the text to a buffer, using the application code page
++static void AddText(char *&dest, unsigned &len, const char *s, unsigned size)
++{
++ dest=new char[size+1];
++ len=0;
++ for (unsigned i=0; i<size;)
++    {
++     uchar c=s[i];
++     if (c=='\r')
++       {
++        dest[len++]='\n';
++        i+=(i+1<size && s[i+1]=='\n') ? 2 : 1;
++       }
++     else if (c<32 && c!='\n' && c!='\t')
++        i++;
++     else if (c<0x80 || TVOSClipboard::rawText || !TVTerminalIsUTF8())
++        dest[len++]=s[i++];
++     else
++       {
++        unsigned l=c<0xE0 ? 2 : (c<0xF0 ? 3 : 4);
++        char conv[4];
++        if (i+l>size)
++           l=size-i;
++        dest[len++]=TVCodePage::UTF8ToBytes(conv,s+i,l)==1 ? conv[0] : '?';
++        i+=l;
++       }
++    }
++}
++
++FILE *TVTermClipboard::out=NULL;
++
++void TVTermClipboard::Init(FILE *f)
++{
++ out=f;
++ TVOSClipboard::name="Terminal";
++ TVOSClipboard::copy=copy;
++ TVOSClipboard::paste=paste;
++ TVOSClipboard::convertText=AddText;
++ TVOSClipboard::available=1; // There is no selection clipboard
++}
++
++void TVTermClipboard::BracketedPaste(int enable)
++{
++ if (!out)
++    return;
++ fputs(enable ? "\x1b[?2004h" : "\x1b[?2004l",out);
++ fflush(out);
++}
++
++static void SetPasted(const char *s, unsigned len)
++{
++ char *text=new char[len+1];
++ memcpy(text,s,len);
++ TVOSClipboard::setPasted(text,len);
++}
++
++void TVTermClipboard::ReadPaste(int (*get)())
++{
++ static const char endMark[]="\x1b[201~";
++ const unsigned lMark=sizeof(endMark)-1;
++ unsigned len=0, size=4096;
++ char *b=(char *)malloc(size);
++ int c;
++
++ while (b && (c=get())!=-1)
++   {
++    if (len==size)
++       b=(char *)realloc(b,size*=2);
++    if (!b)
++       break;
++    b[len++]=c;
++    if (c=='~' && len>=lMark && !memcmp(b+len-lMark,endMark,lMark))
++      {
++       len-=lMark;
++       break;
++      }
++   }
++ SetPasted(b,b ? len : 0);
++ free(b);
++}
++
++static int HaveTool(const char *name)
++{
++ const char *path=getenv("PATH");
++ char full[1024];
++ while (path && *path)
++   {
++    int l=strcspn(path,":");
++    if (l && snprintf(full,sizeof(full),"%.*s/%s",l,path,name)<(int)sizeof(full) &&
++        access(full,X_OK)==0)
++       return 1;
++    path+=l;
++    if (*path)
++       path++;
++   }
++ return 0;
++}
++
++// The command to access the clipboard of the graphical session, if any
++static const char *ClipboardCommand(int isCopy)
++{
++ const char *s=getenv("WAYLAND_DISPLAY");
++ if (s && *s && HaveTool("wl-copy") && HaveTool("wl-paste"))
++    return isCopy ? "wl-copy >/dev/null 2>&1" :
++                    "timeout 2 wl-paste --no-newline 2>/dev/null";
++ s=getenv("DISPLAY");
++ if (s && *s && HaveTool("xclip"))
++    return isCopy ? "xclip -selection clipboard >/dev/null 2>&1" :
++                    "timeout 2 xclip -selection clipboard -o 2>/dev/null";
++ if (s && *s && HaveTool("xsel"))
++    return isCopy ? "xsel -b -i >/dev/null 2>&1" :
++                    "timeout 2 xsel -b -o 2>/dev/null";
++ return NULL;
++}
++
++static void PutBase64(FILE *f, const uchar *s, unsigned len)
++{
++ static const char t[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++ for (; len; s+=3)
++    {
++     unsigned n=len<3 ? len : 3;
++     unsigned v=s[0]<<16 | (n>1 ? s[1]<<8 : 0) | (n>2 ? s[2] : 0);
++     fputc(t[v>>18],f);
++     fputc(t[(v>>12) & 63],f);
++     fputc(n>1 ? t[(v>>6) & 63] : '=',f);
++     fputc(n>2 ? t[v & 63] : '=',f);
++     len-=n;
++    }
++}
++
++int TVTermClipboard::copy(int, const char *buffer, unsigned len)
++{
++ char *conv=NULL;
++ if (!TVOSClipboard::rawText && TVTerminalIsUTF8())
++   {
++    conv=new char[len*4+1];
++    len=TVCodePage::BytesToUTF8(conv,buffer,len);
++    buffer=conv;
++   }
++ // Remember it for paste, the terminal can't always tell the contents
++ SetPasted(buffer,len);
++
++ int done=0;
++ const char *cmd=ClipboardCommand(1);
++ if (cmd)
++   {
++    void (*old)(int)=signal(SIGPIPE,SIG_IGN);
++    FILE *f=popen(cmd,"w");
++    if (f)
++      {
++       int ok=fwrite(buffer,1,len,f)==len;
++       done=pclose(f)==0 && ok;
++      }
++    signal(SIGPIPE,old);
++   }
++ if (!done && out)
++   {
++    fputs("\x1b]52;c;",out);
++    PutBase64(out,(const uchar *)buffer,len);
++    fputs("\x07",out);
++    fflush(out);
++   }
++ DeleteArray(conv);
++ return 1;
++}
++
++char *TVTermClipboard::paste(int, unsigned &length)
++{
++ const char *cmd=ClipboardCommand(0);
++ FILE *f=cmd ? popen(cmd,"r") : NULL;
++ if (f)
++   {
++    unsigned len=0, size=4096, n;
++    char *b=(char *)malloc(size);
++    while (b && (n=fread(b+len,1,size-len,f))>0)
++      {
++       len+=n;
++       if (len==size)
++          b=(char *)realloc(b,size*=2);
++      }
++    if (pclose(f)==0 && b)
++      {
++       char *text;
++       AddText(text,length,b,len);
++       free(b);
++       return text;
++      }
++    free(b);
++   }
++ char *ret=TVOSClipboard::getPasted(length);
++ return ret ? ret : new char[1];
++}
++
+ void TGKeyXTerm::Init()
+ {
+  TGKey::Suspend      =TGKeyXTerm::Suspend;
 diff --git a/tvision/classes/unix/xtermscr.cc b/tvision/classes/unix/xtermscr.cc
-index 1ea10eb..51bef22 100644
+index 1ea10eb..0116854 100644
 --- a/tvision/classes/unix/xtermscr.cc
 +++ b/tvision/classes/unix/xtermscr.cc
-@@ -42,6 +42,7 @@
+@@ -42,6 +42,8 @@
  #include <tv/unix/xtkey.h>
  #include <tv/unix/mouse.h>
  #include <tv/unix/xtmouse.h>
 +#include <tv/unix/utf8.h>
++#include <tv/unix/termclip.h>
  #include <tv/linux/log.h>
  
  struct termios TScreenXTerm::outTermiosOrig;
-@@ -210,7 +211,10 @@ TScreenXTerm::TScreenXTerm()
+@@ -135,7 +137,15 @@ TScreenXTerm::TScreenXTerm()
+ {
+  // Identify the terminal, if that's XTerm or Eterm go on.
+  char *terminal=getenv("TERM");
+- if (!terminal || !(!strncmp(terminal,"xterm",5) || !strncasecmp(terminal,"Eterm",5)))
++ if (!terminal)
++    return;
++ // They use the same sequences as XTerm
++ static const char *known[]=
++ { "xterm", "tmux", "screen", "alacritty", "foot", "wezterm", 0 };
++ int i, found=!strncasecmp(terminal,"Eterm",5);
++ for (i=0; known[i] && !found; i++)
++     found=!strncmp(terminal,known[i],strlen(known[i]));
++ if (!found)
+     return;
+ 
+  if (!strncasecmp(terminal,"Eterm",5))
+@@ -210,7 +220,10 @@ TScreenXTerm::TScreenXTerm()
      if (parseUserPalette())
         setPaletteColors(0,16,UserStartPalette);
      else
@@ -515,7 +983,24 @@ index 1ea10eb..51bef22 100644
      setCrtModeRes_p=SetCrtModeXT;
     }
   // This is what GNU/Debian Woody uses by default
-@@ -276,7 +280,7 @@ void TScreenXTerm::Suspend()
+@@ -253,10 +266,15 @@ TScreenXTerm::TScreenXTerm()
+  tcgetattr(hOut,&outTermiosNew);
+  suspended=0;
+  setCursorType(0);
++
++ TVTermClipboard::Init(stdout);
++ TVTermClipboard::BracketedPaste(1);
+ }
+ 
+ void TScreenXTerm::Suspend()
+-{// Invalidate the knowledge about the current color of the terminal
++{
++ TVTermClipboard::BracketedPaste(0);
++ // Invalidate the knowledge about the current color of the terminal
+  oldCol=oldBack=oldFore=-1;
+  // Restore old font
+  if (fontChanged && oldFontName)
+@@ -276,7 +294,7 @@ void TScreenXTerm::Suspend()
   // That's the default, we don't know the original values
   fputs("\E(B\E)0\xF",stdout);
   // Restore cursor position, attributes and charset
@@ -524,7 +1009,15 @@ index 1ea10eb..51bef22 100644
   // Ensure all is processed before leaving
   fflush(stdout);
   // Restore console mode, I think drain is better here, but the previous flush
-@@ -336,6 +340,20 @@ void TScreenXTerm::Resume()
+@@ -313,6 +331,7 @@ void TScreenXTerm::Resume()
+  // Save cursor position, attributes and charset
+  fputs("\E7",stdout);
+  SaveScreen();
++ TVTermClipboard::BracketedPaste(1);
+  // Setup our palette
+  if (paletteModified)
+     SetDisPaletteColorsXT(0,16,ActualPalette);
+@@ -336,6 +355,20 @@ void TScreenXTerm::Resume()
   //setVideoMode(screenMode);
   // Set our cursor shape
   setCursorType(oldCursorLines);
@@ -545,7 +1038,7 @@ index 1ea10eb..51bef22 100644
   LOG("TScreenXTerm Resume");
  }
  
-@@ -518,6 +536,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
+@@ -518,6 +551,12 @@ void TScreenXTerm::writeBlock(int dst, int len, ushort *old, ushort *src)
         else
            mapColor(col);
        }
@@ -576,6 +1069,99 @@ index 225a2e1..c1b3aa9 100644
  
   // Arbitrary names for the supported code pages
   // Just to avoid using the magics, look in codepage.cc for more information
+diff --git a/tvision/include/tv/inputln.h b/tvision/include/tv/inputln.h
+index 711b13f..5a1b21e 100644
+--- a/tvision/include/tv/inputln.h
++++ b/tvision/include/tv/inputln.h
+@@ -59,6 +59,7 @@ public:
+  virtual Boolean insertCharEv(TEvent &event)=0;
+  virtual void    assignPos(int index, unsigned val)=0;
+  virtual Boolean pasteFromOSClipboard()=0;
++ virtual void    pasteText()=0;
+  virtual void    copyToOSClipboard()=0;
+  virtual void    setDataFromStr(void *str)=0;
+  virtual unsigned recomputeDataLen()=0;
+@@ -178,6 +179,7 @@ public:
+  virtual void    setDataFromStr(void *str);
+  virtual void    assignPos(int index, unsigned val);
+  virtual Boolean pasteFromOSClipboard();
++ virtual void    pasteText();
+  virtual void    copyToOSClipboard();
+  virtual void    draw();
+  virtual unsigned recomputeDataLen();
+diff --git a/tvision/include/tv/osclipboard.h b/tvision/include/tv/osclipboard.h
+index 1579661..d1b14c3 100644
+--- a/tvision/include/tv/osclipboard.h
++++ b/tvision/include/tv/osclipboard.h
+@@ -12,6 +12,7 @@ class TScreen;
+ class TVDOSClipboard;
+ class TVWin32Clipboard;
+ class TVX11Clipboard;
++class TVTermClipboard;
+ 
+ class CLY_EXPORT TVOSClipboard
+ {
+@@ -29,16 +30,30 @@ public:
+  static void    clearError() { error=0; };
+  static void  (*destroy)();
+ 
++ // Text pasted by the user in the terminal, see cmPasteText. The memory must
++ // be released with DeleteArray.
++ static char *getPasted(unsigned &length);
++ static void  setPasted(char *text, unsigned length); // Takes the ownership
++ // The text is used as it is, without converting it from/to the application
++ // code page
++ static int     rawText;
++ // Converts the pasted text to the application code page
++ static void  (*convertText)(char *&dest, unsigned &len, const char *s,
++                             unsigned size);
++
+ protected:
+  static const char *name;
+  static int available;
+  static int error;
+  static int errors;
+  static const char **nameErrors;
++ static char *pasted;
++ static unsigned pastedLen;
+ 
+  friend class TScreen;
+  friend class TVDOSClipboard;
+  friend class TVX11Clipboard;
++ friend class TVTermClipboard;
+  friend class TVWin32Clipboard;
+ };
+ 
+diff --git a/tvision/include/tv/unix/termclip.h b/tvision/include/tv/unix/termclip.h
+new file mode 100644
+index 0000000..e82aea6
+--- /dev/null
++++ b/tvision/include/tv/unix/termclip.h
+@@ -0,0 +1,24 @@
++/* Clipboard and paste for terminals.
++   Added for the RHIDE Linux x86_64 port, 2026. GPL, see copying.
++   Copy uses wl-copy, xclip or xsel if there is a graphical session, or the
++   OSC 52 sequence of the terminal, which also works through ssh. What the user
++   pastes in the terminal arrives as only one block (bracketed paste). */
++#ifndef TV_UNIX_TERMCLIP_HEADER_INCLUDED
++#define TV_UNIX_TERMCLIP_HEADER_INCLUDED
++
++class TVTermClipboard
++{
++public:
++ // out is the terminal
++ static void Init(FILE *out);
++ // Ask the terminal to mark what is pasted
++ static void BracketedPaste(int enable);
++ // Called after the start mark. get returns -1 if there is nothing to read
++ static void ReadPaste(int (*get)());
++
++protected:
++ static int   copy(int id, const char *buffer, unsigned len);
++ static char *paste(int id, unsigned &length);
++ static FILE *out;
++};
++#endif
 diff --git a/tvision/include/tv/unix/utf8.h b/tvision/include/tv/unix/utf8.h
 new file mode 100644
 index 0000000..6116649
@@ -659,3 +1245,16 @@ index 0000000..6116649
 + return TVPutUTF8(p,u);
 +}
 +#endif
+diff --git a/tvision/include/tv/views.h b/tvision/include/tv/views.h
+index 7b4cbb5..c8177b1 100644
+--- a/tvision/include/tv/views.h
++++ b/tvision/include/tv/views.h
+@@ -199,6 +199,8 @@ const ushort
+ //      All objects that uses non ASCII symbols should remap them.
+ 
+     cmUpdateCodePage    = 64,
++    // The user pasted text in the terminal, use TVOSClipboard::getPasted
++    cmPasteText         = 90,
+ 
+ // SET: The user screen it not always available. This command is disabled in
+ //      this case.

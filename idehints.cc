@@ -216,6 +216,10 @@ IDEHint(ushort ctx)
         h(CreateDependencies,
           _("Create for all project items the dependencies"))
         h(WriteMake, _("write a makefile for this project"))
+        h(ApplyFix,
+          _("show the next correction of the compiler, or apply the selected one"))
+        h(PasteSystem,
+          _("insert the text copied in another program"))
         h(CompileCommands,
           _("write the compile commands for clangd and other tools"))
 // Options

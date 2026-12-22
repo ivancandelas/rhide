@@ -182,6 +182,9 @@ IDE::initMenuBar(TRect r)
                       hcCopyClipWin) +
     *new _TMenuItem(__("Paste from ~W~indows Clipboard"), cmcPasteClipWin,
                     kbNoKey, hcPasteClipWin) + newLine()
+#else
+    + *new _TMenuItem(__("Paste from s~y~stem clipboard"), cmcPasteClipWin,
+                      kbNoKey, hcPasteSystem) + newLine()
 #endif
     + *new _TMenuItem(__("E~x~pand all tabs"), cmcExpandAllTabs, kbNoKey,
                       hcExpandAllTabs) + *new _TMenuItem(__("C~o~mpact text"),
@@ -209,7 +212,9 @@ IDE::initMenuBar(TRect r)
                     hcNextMessage,
                     "Alt+F8") + *new _TMenuItem(__("Previ~o~us message"),
                                                 cmPrevMessage, kbAlF7,
-                                                hcPrevMessage, "Alt+F7");
+                                                hcPrevMessage, "Alt+F7") +
+    *new _TMenuItem(__("~A~pply suggested correction"), cmApplyFix, kbShF5,
+                    hcApplyFix, "Shift+F5");
 
   TSubMenu & run_menu = *new TSubMenu(_("~R~un"), kbAlR, hcRunMenu)
     + *new _TMenuItem(__("~R~un"), cmRun, kbCtF9, hcRun, "Ctrl+F9")

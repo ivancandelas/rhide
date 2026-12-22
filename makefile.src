@@ -19,7 +19,7 @@ txt_conv_Linux=tolf.exe
 po_files=\
 	gpr2mak.cc idecolor.cc idedebug.cc idedefau.cc ideexter.cc \
 	ideflags.cc ideforma.cc idegcc.cc idehelp.cc idehints.cc \
-	idemain.cc idemak.cc idetext.cc idemenu.cc idemsg.cc ideopt.cc ideprj.cc \
+	idemain.cc idefix.cc idemak.cc idetext.cc idemenu.cc idemsg.cc ideopt.cc ideprj.cc \
 	idestatu.cc idestrm.cc ideutil.cc openedit.cc \
 	ideuser.cc idecomp.cc idespec.cc idesupp.cc idebug.cc idesynta.cc \
 	rhassert.c ideenv.cc fstrcmp.c ideapp.cc idedial.cc \

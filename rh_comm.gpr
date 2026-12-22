@@ -209,6 +209,20 @@ needs = tproject.h
 needs = tscollec.h
 
 [item]
+source = idefix.cc
+target = idefix.o
+kind = c++ object c++
+needs = ideenums.h
+needs = libide.h
+needs = libtvuti.h
+needs = msgrec.h
+needs = rhide.h
+needs = rhutils.h
+needs = tideedit.h
+needs = tmsgcoll.h
+needs = tmsglist.h
+
+[item]
 source = ideflags.cc
 target = ideflags.o
 kind = c++ object c++

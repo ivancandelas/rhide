@@ -129,6 +129,7 @@
   __CM(AddDataWindow,118)\
   __CM(ShowStackWindow,119)\
   __CM(CompileCommands,121)\
+  __CM(ApplyFix,122)\
   __CM(QUIT,120)
 
 #define __RHIDE_HELP_CODES__\
@@ -325,7 +326,9 @@
   __HC(SelRectCut,314)\
   __HC(SelRectDel,315)\
   __HC(SelRectMove,316)\
-  __HC(CompileCommands,317)
+  __HC(CompileCommands,317)\
+  __HC(ApplyFix,318)\
+  __HC(PasteSystem,319)
 
 __RHIDE_COMMAND_CODES__ __RHIDE_HELP_CODES__
 #endif

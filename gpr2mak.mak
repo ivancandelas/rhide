@@ -66,11 +66,12 @@ ALL_OBJFILES=nodebobj/gpr2mak.o nodebobj/commands.o nodebobj/fstrcmp.o\
 	nodebobj/ideapp.o nodebobj/idebug.o nodebobj/idecheck.o\
 	nodebobj/idecolor.o nodebobj/idecomp.o nodebobj/idedefau.o\
 	nodebobj/idedial.o nodebobj/ideenv.o nodebobj/ideexter.o\
-	nodebobj/ideflags.o nodebobj/idehelp.o nodebobj/idehints.o\
-	nodebobj/idemak.o nodebobj/idemsg.o nodebobj/idercs.o\
-	nodebobj/idespec.o nodebobj/idestrm.o nodebobj/idesupp.o\
-	nodebobj/idetext.o nodebobj/ideuser.o nodebobj/ideutil.o\
-	nodebobj/ideversi.o nodebobj/openedit.o nodebobj/rhassert.o
+	nodebobj/idefix.o nodebobj/ideflags.o nodebobj/idehelp.o\
+	nodebobj/idehints.o nodebobj/idemak.o nodebobj/idemsg.o\
+	nodebobj/idercs.o nodebobj/idespec.o nodebobj/idestrm.o\
+	nodebobj/idesupp.o nodebobj/idetext.o nodebobj/ideuser.o\
+	nodebobj/ideutil.o nodebobj/ideversi.o nodebobj/openedit.o\
+	nodebobj/rhassert.o
 LIBRARIES=rh_comm.a
 SOURCE_NAME=$<
 OUTFILE=$@

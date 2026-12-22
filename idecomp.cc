@@ -187,11 +187,11 @@ is_source_context(const char *line)
     return false;
   while (*line == ' ')
     line++;
-  while (rh_isdigit(*line))
+  while (rh_isdigit(*line) || *line == '+')
     line++;
   while (*line == ' ')
     line++;
-  return *line == '|' && (line[1] == ' ' || line[1] == 0);
+  return *line == '|' && (line[1] == 0 || strchr(" +-", line[1]));
 }
 
 static Boolean
@@ -202,6 +202,7 @@ check_compile_c_errors(TMsgCollection & errs)
   char *tmp, *fname, *temp;
   int lineno, column;
   msgType error;
+  MsgRec *last = NULL;
 
   if (open_errfile(cpp_errname) == False)
     return False;
@@ -217,7 +218,7 @@ check_compile_c_errors(TMsgCollection & errs)
   {
     error = msgError;
     column = 1;
-    if (is_source_context(buffer))
+    if (is_source_context(buffer) || AddFix(buffer, last))
       continue;
     if (strncmp(buffer, "Control-Break Pressed", 21) == 0)
     {
@@ -416,7 +417,8 @@ check_compile_c_errors(TMsgCollection & errs)
      */
     if (lineno == 0 && error == msgError)
       error = msgMessage;
-    errs.insert(new MsgRec(fname, temp, error, lineno, column));
+    last = new MsgRec(fname, temp, error, lineno, column);
+    errs.insert(last);
     if (error == msgError)
       retval = False;
   }
@@ -812,8 +814,11 @@ RunCompiler(char *cmd, const char *source_name, const char *dest_name)
   if (old_lc_all)
     old_lc_all = string_dup(old_lc_all);
   setenv("LC_ALL", "C", 1);
+  // GCC writes the suggested corrections in a form for programs, see idefix.cc
+  setenv("GCC_EXTRA_DIAGNOSTIC_OUTPUT", "fixits-v1", 1);
   int run_ret = RunProgram(cmd, True, True);
 
+  unsetenv("GCC_EXTRA_DIAGNOSTIC_OUTPUT");
   if (old_lc_all)
   {
     setenv("LC_ALL", old_lc_all, 1);
