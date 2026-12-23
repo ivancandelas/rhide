@@ -2650,13 +2650,6 @@ rhide_sig(int signo)
       signal(SIGINT, rhide_sig);
       break;
 #ifndef __DJGPP__
-    case SIGWINCH:
-      signal(SIGWINCH, rhide_sig);
-      TProgram::application->setScreenMode(TScreen::screenMode);
-      Repaint();
-      break;
-#endif
-#ifndef __DJGPP__
     case SIGSEGV:
       signal(SIGSEGV, SIG_DFL);
       /*
@@ -2710,7 +2703,8 @@ init_signals()
 #ifndef __DJGPP__
   signal(SIGTSTP, rhide_sig);
   signal(SIGTTOU, SIG_IGN);
-  signal(SIGWINCH, rhide_sig);
+  // SIGWINCH belongs to Turbo Vision: its handler only sets a flag and the
+  // screen is resized from getEvent(). Doing it in the handler corrupts memory
 #endif
 }
 

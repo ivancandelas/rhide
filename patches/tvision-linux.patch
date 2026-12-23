@@ -455,6 +455,21 @@ index 19bff79..78eb0d5 100644
   int delta, anchor=0;
   if ((state & sfSelected)!=0)
      switch (event.what)
+diff --git a/tvision/classes/tscreen.cc b/tvision/classes/tscreen.cc
+index 0c34e01..d150444 100644
+--- a/tvision/classes/tscreen.cc
++++ b/tvision/classes/tscreen.cc
+@@ -37,8 +37,8 @@ ushort   TScreen::startupMode=0;
+ ushort   TScreen::screenMode=0;
+ ushort   TScreen::startupCursor=0;
+ ushort   TScreen::cursorLines=0;
+-uchar    TScreen::screenWidth=80;
+-uchar    TScreen::screenHeight=25;
++ushort   TScreen::screenWidth=80;
++ushort   TScreen::screenHeight=25;
+ Boolean  TScreen::hiResScreen=False;
+ Boolean  TScreen::checkSnow=False;
+ ushort  *TScreen::screenBuffer=NULL;
 diff --git a/tvision/classes/unix/unixkey.cc b/tvision/classes/unix/unixkey.cc
 index 960501d..428952d 100644
 --- a/tvision/classes/unix/unixkey.cc
@@ -593,9 +608,18 @@ index 4e7b786..9eec226 100644
      // the ncurses engine, I tried it using tty mode (xterm) and vcs mode and
      // seems to work.
 diff --git a/tvision/classes/unix/xtermdis.cc b/tvision/classes/unix/xtermdis.cc
-index cdf7b06..d9df327 100644
+index cdf7b06..adb6f99 100644
 --- a/tvision/classes/unix/xtermdis.cc
 +++ b/tvision/classes/unix/xtermdis.cc
+@@ -56,7 +56,7 @@ char                  TDisplayXTerm::cMap[16]={0,4,2,6,1,5,3,7,8,12,10,14,9,13,1
+ unsigned              TDisplayXTerm::fontW,
+                       TDisplayXTerm::fontH;
+ char                  TDisplayXTerm::fontChanged=0;
+-uchar                 TDisplayXTerm::startScreenWidth,
++ushort                TDisplayXTerm::startScreenWidth,
+                       TDisplayXTerm::startScreenHeight;
+ char                 *TDisplayXTerm::oldFontName=NULL;
+ // This is the list of fixed fonts included in XFree86 4.1.0
 @@ -266,8 +266,8 @@ int TDisplayXTerm::SetDisPaletteColorsXT(int from, int number, TScreenColor *col
  }
  
@@ -1132,6 +1156,21 @@ index 1579661..d1b14c3 100644
   friend class TVWin32Clipboard;
  };
  
+diff --git a/tvision/include/tv/screen.h b/tvision/include/tv/screen.h
+index 5d169a5..c75db4e 100644
+--- a/tvision/include/tv/screen.h
++++ b/tvision/include/tv/screen.h
+@@ -280,8 +280,8 @@ public:
+  static ushort   startupMode;
+  static ushort   startupCursor;
+  static ushort   screenMode;
+- static uchar    screenWidth;
+- static uchar    screenHeight;
++ static ushort   screenWidth;
++ static ushort   screenHeight;
+  // True if it have more than 25 lines (obsolete)
+  static Boolean  hiResScreen;
+  // True if we must be careful about writing to video screen (obsolete)
 diff --git a/tvision/include/tv/unix/termclip.h b/tvision/include/tv/unix/termclip.h
 new file mode 100644
 index 0000000..e82aea6
@@ -1245,6 +1284,19 @@ index 0000000..6116649
 + return TVPutUTF8(p,u);
 +}
 +#endif
+diff --git a/tvision/include/tv/unix/xtscreen.h b/tvision/include/tv/unix/xtscreen.h
+index 10623a7..5401a43 100644
+--- a/tvision/include/tv/unix/xtscreen.h
++++ b/tvision/include/tv/unix/xtscreen.h
+@@ -62,7 +62,7 @@ protected:
+  static char *oldFontName;
+  static char *GetCurrentFontName();
+  // Window size at start-up
+- static uchar startScreenWidth,startScreenHeight;
++ static ushort startScreenWidth,startScreenHeight;
+ };
+ 
+ // With this order the destructor will be called first for TScreen,
 diff --git a/tvision/include/tv/views.h b/tvision/include/tv/views.h
 index 7b4cbb5..c8177b1 100644
 --- a/tvision/include/tv/views.h
